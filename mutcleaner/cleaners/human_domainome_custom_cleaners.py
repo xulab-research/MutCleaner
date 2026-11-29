@@ -25,13 +25,7 @@ def __dir__() -> List[str]:
 
 
 @pipeline_step
-def generate_mutation_strings(
-    dataset: pd.DataFrame,
-    name_column: str = "domain_ID",
-    wt_aa_column: str = "wt_aa",
-    mut_aa_column: str = "mut_aa",
-    aa_pos_column: str = "pos",
-) -> pd.DataFrame:
+def generate_mutation_strings(dataset: pd.DataFrame, name_column: str = "domain_ID", wt_aa_column: str = "wt_aa", mut_aa_column: str = "mut_aa", aa_pos_column: str = "pos") -> pd.DataFrame:
     """
     Generate per-row mutation notations from wild-type amino acids, positions, and a
     domain identifier that encodes a sequence offset.
@@ -126,9 +120,7 @@ def generate_mutation_strings(
 # ======== Pipeline Functions Used in Supplementary Table 4 ========
 # ==================================================================
 @multiout_step(main="success", failed="failed")
-def process_domain_positions(
-    dataset: pd.DataFrame,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def process_domain_positions(dataset: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Process domain position information from PFAM entries
 
     This function extracts position information from PFAM entries and calculates
@@ -206,13 +198,7 @@ def process_domain_positions(
 
 
 @multiout_step(main="success", failed="failed")
-def extract_domain_sequences(
-    dataset: pd.DataFrame,
-    sequence_column: str = "sequence",
-    start_pos_column: str = "start_pos",
-    end_pos_column: str = "end_pos",
-    num_workers: int = 4,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def extract_domain_sequences(dataset: pd.DataFrame, sequence_column: str = "sequence", start_pos_column: str = "start_pos", end_pos_column: str = "end_pos", num_workers: int = 4) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Extract domain sequences from full sequences using position information
 
     This function extracts domain subsequences based on start and end positions.
@@ -296,13 +282,7 @@ def extract_domain_sequences(
     return successful_dataset, failed_dataset
 
 
-def _extract_single_domain(
-    row_data: Tuple,
-    dataset_columns: pd.Index,
-    sequence_column: str,
-    start_pos_column: str,
-    end_pos_column: str,
-) -> Tuple[Optional[str], Optional[str]]:
+def _extract_single_domain(row_data: Tuple, dataset_columns: pd.Index, sequence_column: str, start_pos_column: str, end_pos_column: str) -> Tuple[Optional[str], Optional[str]]:
     """Extract domain sequence for a single row
 
     Returns
