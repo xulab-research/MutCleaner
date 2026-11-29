@@ -1011,18 +1011,23 @@ The following example shows the complete workflow for downloading,
 cleaning, saving the cleaned RBD-antibody dataset, and exporting the
 cleaning artifacts:
 ```python
+import multiprocessing
 import pickle
 from pathlib import Path
 
-from mutcleaner import download_rbd_antibody_source_file
-from mutcleaner.cleaners import (
-    create_rbd_antibody_cleaner,
-    clean_rbd_antibody_dataset,
-)
+import mutcleaner
+
+
+SOURCE_DOI_BY_FILENAME = {
+    "SARS-CoV-2-RBD_MAP_Moderna.csv": "10.1126/scitranslmed.abi9915",
+    "SARS-CoV-2-RBD_MAP_Rockefeller.csv": "10.1038/s41467-021-24435-8",
+    "SARS-CoV-2-RBD_MAP_Vir_mAbs.csv": "10.1038/s41586-021-03807-6"
+}
+
 
 def main():
     # Prepare data
-    download_rbd_antibody_source_file("raw_dataset/RBD_Antibody_Dataset", overwrite=True)
+    mutcleaner.download_rbd_antibody_source_file("raw_dataset/RBD_Antibody_Dataset", overwrite=True, sub_dataset=None)
 
     # File settings
     raw_data_dir = Path("raw_dataset/RBD_Antibody_Dataset")
@@ -1032,32 +1037,38 @@ def main():
         dataset_name = dataset_file_path.stem
         artifact_csv_dir = Path("logs/RBD_Antibody_Dataset") / dataset_name
         artifact_path = artifact_csv_dir / "artifacts.pkl"
-        cleaned_dataset_dir = (
-            Path("cleaned_dataset/cleaned_RBD_Antibody_Dataset") / dataset_name
-        )
+        cleaned_dataset_dir = Path("cleaned_dataset/cleaned_RBD_Antibody_Dataset") / dataset_name
 
         artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
         # Clean data
-        rbd_antibody_cleaning_pipeline = create_rbd_antibody_cleaner(dataset_file_path)
-        rbd_antibody_cleaning_pipeline, rbd_antibody_dataset = clean_rbd_antibody_dataset(
-            rbd_antibody_cleaning_pipeline
-        )
+        rbd_antibody_cleaning_pipeline = mutcleaner.cleaners.create_rbd_antibody_cleaner(dataset_file_path, config=None)
+        rbd_antibody_cleaning_pipeline, rbd_antibody_dataset = mutcleaner.cleaners.clean_rbd_antibody_dataset(rbd_antibody_cleaning_pipeline)
 
         # Save data
-        rbd_antibody_dataset.save(str(cleaned_dataset_dir))
-        rbd_antibody_cleaning_pipeline.save_artifacts(artifact_path)
+        source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
+        rbd_antibody_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
+            "source_doi": source_doi,
+            "source_url": f"https://doi.org/{source_doi}",
+            "measured_property": "Binding",
+            "measurement_type": "Antibody-binding escape fraction (WT minus variant)",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "Yeast display of RBD variants with antibody-binding FACS and deep sequencing"
+        })
+        rbd_antibody_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
+        rbd_antibody_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
         # Read artifacts from the pickle file
-        with open(artifact_path, "rb") as file:
+        with artifact_path.open("rb") as file:
             artifacts = pickle.load(file)
 
         for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
+            artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
+
 
 if __name__ == "__main__":
-    import multiprocessing
-
     multiprocessing.freeze_support()
     main()
 ```
