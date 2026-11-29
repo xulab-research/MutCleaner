@@ -60,6 +60,7 @@ class TestSimplifiedPipelineProperties:
         assert copied_data == [1, 2, 3]
 
         # After the data changes
+        @pipeline_step
         def double(data):
             return [x * 2 for x in data]
 
@@ -140,7 +141,8 @@ class TestSimplifiedPipelineBasicOperations:
             return [item * 2 for item in x]
 
         pipeline = Pipeline([1, 2, 3])
-        result_pipeline = pipeline.then(double)
+        with pytest.warns(UserWarning, match="is not decorated with @pipeline_step"):
+            result_pipeline = pipeline.then(double)
 
         assert result_pipeline is pipeline  # Returns itself
         assert pipeline.data == [2, 4, 6]
@@ -151,9 +153,11 @@ class TestSimplifiedPipelineBasicOperations:
     def test_then_chaining(self):
         """Test method chaining"""
 
+        @pipeline_step
         def add_one(data):
             return [x + 1 for x in data]
 
+        @pipeline_step
         def multiply_by_two(data):
             return [x * 2 for x in data]
 
@@ -232,6 +236,7 @@ class TestSimplifiedPipelineUtilityMethods:
     def test_peek_method(self):
         """Test the peek method"""
 
+        @pipeline_step
         def double_data(data):
             return [x * 2 for x in data]
 
@@ -262,6 +267,7 @@ class TestSimplifiedPipelineUtilityMethods:
     def test_store_method(self):
         """Test storing an artifact with the store method"""
 
+        @pipeline_step
         def double_data(data):
             return [x * 2 for x in data]
 
@@ -547,6 +553,7 @@ class TestSimplifiedPipelineAdvancedFeatures:
     def test_apply_method_functional_style(self):
         """Test the functional style of the apply method"""
 
+        @pipeline_step
         def double(data):
             return [x * 2 for x in data]
 
@@ -692,9 +699,11 @@ class TestDelayedPipeline:
         """Test that execute runs delayed steps"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def double(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def add_one(data):
             return [x + 1 for x in data]
 
@@ -717,12 +726,15 @@ class TestDelayedPipeline:
         """Test that execute runs a specified number of steps"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def double(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def add_one(data):
             return [x + 1 for x in data]
 
+        @pipeline_step
         def multiply_by_three(data):
             return [x * 3 for x in data]
 
@@ -748,12 +760,14 @@ class TestDelayedPipeline:
         """Test that execute runs steps at specified indices"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def step1(data):
             return [x + 10 for x in data]
 
         def step2(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def step3(data):
             return [x - 5 for x in data]
 
@@ -774,6 +788,7 @@ class TestDelayedPipeline:
         """Test execute_all"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def double(data):
             return [x * 2 for x in data]
 
@@ -815,11 +830,15 @@ class TestDelayedPipeline:
         """Test the has_pending_steps property"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
+        def identity(data):
+            return data
+
         # Initial state
         assert pipeline.has_pending_steps is False
 
         # Add delayed steps
-        pipeline.delayed_then(lambda x: x)
+        pipeline.delayed_then(identity)
         assert pipeline.has_pending_steps is True
 
         # Execute delayed steps
@@ -827,7 +846,7 @@ class TestDelayedPipeline:
         assert pipeline.has_pending_steps is False
 
         # Clear delayed steps
-        pipeline.delayed_then(lambda x: x)
+        pipeline.delayed_then(identity)
         assert pipeline.has_pending_steps is True
 
     def test_get_delayed_steps_info(self):
@@ -865,6 +884,7 @@ class TestDelayedPipeline:
         """Test pipeline visualization with delayed steps"""
         pipeline = Pipeline([1, 2, 3], name="TestPipeline")
 
+        @pipeline_step
         def executed_step(data):
             return [x * 2 for x in data]
 
@@ -893,6 +913,7 @@ class TestDelayedPipeline:
         """Test the execution summary with delayed steps"""
         pipeline = Pipeline([1, 2, 3], name="TestPipeline")
 
+        @pipeline_step
         def step1(data):
             return [x * 2 for x in data]
 
@@ -917,9 +938,11 @@ class TestDelayedPipeline:
         """Test that copy preserves delayed steps"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def step1(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def step2(data):
             return [x + 1 for x in data]
 
@@ -942,6 +965,7 @@ class TestDelayedPipeline:
         """Test string representations with delayed steps"""
         pipeline = Pipeline([1, 2, 3], name="TestPipeline")
 
+        @pipeline_step
         def step1(data):
             return data
 
@@ -991,6 +1015,7 @@ class TestDelayedPipeline:
         """Test error handling during delayed execution"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def working_step(data):
             return [x * 2 for x in data]
 
@@ -1017,12 +1042,15 @@ class TestDelayedPipeline:
         """Test adding a delayed step at the end by default"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def step1(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def step2(data):
             return [x + 1 for x in data]
 
+        @pipeline_step
         def step3(data):
             return [x * 3 for x in data]
 
@@ -1046,12 +1074,15 @@ class TestDelayedPipeline:
         """Test inserting a delayed step at the beginning"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def step1(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def step2(data):
             return [x + 1 for x in data]
 
+        @pipeline_step
         def step0(data):  # Step to insert at the beginning
             return [x + 10 for x in data]
 
@@ -1075,12 +1106,15 @@ class TestDelayedPipeline:
         """Test inserting a delayed step in the middle"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def step1(data):
             return [x * 2 for x in data]
 
+        @pipeline_step
         def step2(data):
             return [x + 1 for x in data]
 
+        @pipeline_step
         def step_middle(data):
             return [x + 100 for x in data]
 
@@ -1212,15 +1246,18 @@ class TestDelayedPipeline:
         """Test integrated usage of delayed step management"""
         pipeline = Pipeline([1, 2, 3])
 
+        @pipeline_step
         def multiply(data):
             return [x * 2 for x in data]
 
         def add(data):
             return [x + 10 for x in data]
 
+        @pipeline_step
         def subtract(data):
             return [x - 5 for x in data]
 
+        @pipeline_step
         def divide(data):
             return [x // 2 for x in data]
 
