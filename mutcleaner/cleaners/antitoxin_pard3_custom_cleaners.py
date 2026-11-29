@@ -11,12 +11,7 @@ __all__ = ["infer_wt_sequence", "add_wild_type_sequence", "simplify_mutations"]
 
 
 @pipeline_step
-def infer_wt_sequence(
-    dataset: pd.DataFrame,
-    mutation_col: str,
-    sequence_col: str = "mut_seq",
-    wt_column: str = "wt_seq",
-) -> pd.DataFrame:
+def infer_wt_sequence(dataset: pd.DataFrame, mutation_col: str, sequence_col: str = "mut_seq", wt_column: str = "wt_seq") -> pd.DataFrame:
     """
     infer wild type seuquence from mutation_sequence and mutation information
 
@@ -72,11 +67,7 @@ def infer_wt_sequence(
 
 
 @pipeline_step
-def simplify_mutations(
-    dataset: pd.DataFrame,
-    mutation_column: str = "mut_info",
-    mutation_sep: str = ":",
-) -> pd.DataFrame:
+def simplify_mutations(dataset: pd.DataFrame, mutation_column: str = "mut_info", mutation_sep: str = ":") -> pd.DataFrame:
     """
     Simplify mutation strings by removing no-change tokens like L47L.
     Keeps unknown tokens unchanged (does not filter rows).
