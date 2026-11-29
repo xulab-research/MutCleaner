@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -43,7 +44,7 @@ class ProteinGymCleanerConfig(BaseCleanerConfig):
     Configuration class for ProteinGym dataset cleaner.
     Inherits from BaseCleanerConfig and adds ProteinGym-specific configuration options.
 
-    Simply run `mutcleaner.download_protein_gym_source_file()` to download the dataset.
+    Use `mutcleaner.download_proteingym_source_file()` to download the DMS archive.
 
     Alternatively, the raw ProteinGym file can be obtained from:
 
@@ -65,6 +66,8 @@ class ProteinGymCleanerConfig(BaseCleanerConfig):
         List of score columns to process
     primary_label_column : str
         Primary score column for the dataset
+    metadata_path : str or Path, optional
+        Path to the assay metadata CSV keyed by DMS_filename.
     """
 
     # Column mapping configuration
@@ -95,6 +98,12 @@ class ProteinGymCleanerConfig(BaseCleanerConfig):
 
     # Override default pipeline name
     pipeline_name: str = "ProteinGym Pipeline"
+    metadata_path: str | Path | None = None
+
+    def __post_init__(self) -> None:
+        if isinstance(self.metadata_path, Path):
+            self.metadata_path = str(self.metadata_path)
+        super().__post_init__()
 
     def validate(self) -> None:
         """Validate ProteinGym-specific configuration parameters
@@ -130,7 +139,7 @@ def create_proteingym_dms_substitutions_cleaner(
     Parameters
     ----------
     data_path : Union[str, Path]
-        Path to directory containing ProteinGym CSV files or path to zip file
+        Path to one assay CSV, a directory of assay CSVs, or a ZIP archive
         - Download from: https://proteingym.org/download
         - File: DMS_ProteinGym_substitutions.zip
     config : Optional[Union[ProteinGymCleanerConfig, Dict[str, Any], str, Path]]
@@ -156,13 +165,13 @@ def create_proteingym_dms_substitutions_cleaner(
     --------
     Process directory of ProteinGym CSV files:
 
-    >>> pipeline = create_protein_gym_cleaner("DMS_ProteinGym_substitutions/")
-    >>> pipeline, dataset = clean_protein_gym_dataset(pipeline)
+    >>> pipeline = create_proteingym_dms_substitutions_cleaner("DMS_ProteinGym_substitutions/")
+    >>> pipeline, dataset = clean_proteingym_dms_substitutions_dataset(pipeline)
 
-    Process zip file:
+    Process an archive with an assay metadata CSV:
 
-    >>> pipeline = create_protein_gym_cleaner("DMS_ProteinGym_substitutions.zip")
-    >>> pipeline, dataset = clean_protein_gym_dataset(pipeline)
+    >>> pipeline = create_proteingym_dms_substitutions_cleaner("ProteinGym_DMS_substitutions.zip", config={"metadata_path": "ProteinGym_metadata.csv"})
+    >>> pipeline, dataset = clean_proteingym_dms_substitutions_dataset(pipeline)
 
     Custom configuration:
 
@@ -171,16 +180,15 @@ def create_proteingym_dms_substitutions_cleaner(
 
     Load configuration from file:
 
-    >>> pipeline = create_protein_gym_cleaner("data/", config="config.json")
+    >>> pipeline = create_proteingym_dms_substitutions_cleaner("data/", config="config.json")
     """
     # Validate input path
     path_obj = Path(data_path)
     if not path_obj.exists():
         raise FileNotFoundError(f"Data path does not exist: {data_path}")
 
-    # ProteinGym only supports directory or zip file input
-    if not (path_obj.is_dir() or path_obj.suffix.lower() == ".zip"):
-        raise TypeError(f"ProteinGym cleaner only supports directory or zip file input, got: {data_path}")
+    if not (path_obj.is_dir() or path_obj.suffix.lower() in {".csv", ".zip"}):
+        raise TypeError(f"Expected a ProteinGym assay CSV, directory, or ZIP archive, got: {data_path}")
 
     # Handle configuration parameter
     if config is None:
@@ -209,6 +217,7 @@ def create_proteingym_dms_substitutions_cleaner(
         pipeline = (
             pipeline.delayed_then(
                 read_proteingym_dms_substitutions_data,
+                metadata_path=final_config.metadata_path
             )
             .delayed_then(
                 extract_and_rename_columns,
@@ -285,6 +294,15 @@ def clean_proteingym_dms_substitutions_dataset(
             proteingym_dms_substitutions_dataset_df,
             proteingym_dms_substitutions_ref_seq,
         )
+
+        reference_metadata = pipeline.artifacts.get("read_proteingym_dms_substitutions_data.reference_metadata")
+        if reference_metadata is not None and not reference_metadata.empty:
+            assay_table = reference_metadata.set_index("DMS_filename")
+            assay_table.index = assay_table.index.map(lambda filename: Path(filename).stem)
+            metadata_by_reference = assay_table.to_dict(orient="index")
+            for reference_id, sequence in proteingym_dms_substitutions_dataset.reference_sequences.items():
+                sequence.metadata["dataset_metadata"] = metadata_by_reference[reference_id]
+            proteingym_dms_substitutions_dataset.metadata["mutcleaner_version"] = __version__
 
         logger.info(f"Successfully cleaned ProteinGym dataset: {len(proteingym_dms_substitutions_dataset_df)} mutations from {len(proteingym_dms_substitutions_ref_seq)} proteins")
 
