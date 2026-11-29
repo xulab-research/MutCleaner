@@ -494,6 +494,7 @@ class Pipeline:
     def assign(self, **kwargs) -> "Pipeline":
         """Add attributes or computed values to data"""
 
+        @pipeline_step
         def assign_values(data):
             # Handle different data types
             if hasattr(data, "__dict__"):
@@ -511,6 +512,7 @@ class Pipeline:
     def filter(self, condition: Callable) -> "Pipeline":
         """Filter data based on condition"""
 
+        @pipeline_step
         def filter_data(data):
             if hasattr(data, "__iter__") and not isinstance(data, (str, bytes)):
                 return type(data)(item for item in data if condition(item))
@@ -528,6 +530,7 @@ class Pipeline:
     def validate(self, validator: Callable, error_msg: str = "Validation failed") -> "Pipeline":
         """Validate data and raise error if invalid"""
 
+        @pipeline_step
         def validate_data(data):
             if not validator(data):
                 raise ValueError(error_msg)
@@ -538,6 +541,7 @@ class Pipeline:
     def peek(self, func: Optional[Callable] = None, prefix: str = "") -> "Pipeline":
         """Inspect data without modifying it (for debugging)"""
 
+        @pipeline_step
         def peek_data(data):
             if func:
                 func(data)
@@ -551,6 +555,7 @@ class Pipeline:
     def store(self, name: str, extractor: Optional[Callable] = None) -> "Pipeline":
         """Store current data or extracted value as artifact"""
 
+        @pipeline_step
         def store_data(data):
             if extractor:
                 self._artifacts[name] = extractor(data)
