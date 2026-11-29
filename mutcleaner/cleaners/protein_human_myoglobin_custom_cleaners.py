@@ -16,14 +16,7 @@ __all__ = ["convert_codon_to_amino_acid"]
 
 
 @multiout_step(main="success", failed="failed")
-def convert_codon_to_amino_acid(
-    dataset: pd.DataFrame,
-    codon_column: str = "codon_mutations",
-    amino_acid_column: str = "mut_info",
-    seq_type: Literal["DNA", "RNA"] = "DNA",
-    strict: bool = True,
-    drop_codon_column: bool = False,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def convert_codon_to_amino_acid(dataset: pd.DataFrame, codon_column: str = "codon_mutations", amino_acid_column: str = "mut_info", seq_type: Literal["DNA", "RNA"] = "DNA", strict: bool = True, drop_codon_column: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Convert codon mutation annotations to amino acid mutations.
 
