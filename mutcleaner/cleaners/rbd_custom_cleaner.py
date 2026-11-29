@@ -20,11 +20,7 @@ def __dir__() -> List[str]:
 
 
 @pipeline_step
-def standardize_rbd_target_names(
-    dataset: pd.DataFrame,
-    target_name_aliases: Dict[str, str],
-    name_column: str = "name",
-) -> pd.DataFrame:
+def standardize_rbd_target_names(dataset: pd.DataFrame, target_name_aliases: Dict[str, str], name_column: str = "name") -> pd.DataFrame:
     """Canonicalize RBD target/reference names.
 
     Parameters
@@ -49,11 +45,7 @@ def standardize_rbd_target_names(
 
 
 @pipeline_step
-def mark_wild_type_in_mut_info(
-    dataset: pd.DataFrame,
-    mutation_column: str = "mut_info",
-    variant_class_column: str = "variant_class",
-) -> pd.DataFrame:
+def mark_wild_type_in_mut_info(dataset: pd.DataFrame, mutation_column: str = "mut_info", variant_class_column: str = "variant_class") -> pd.DataFrame:
     """Mark wild-type RBD records in the mutation column.
 
     Parameters
@@ -79,13 +71,7 @@ def mark_wild_type_in_mut_info(
 
 
 @pipeline_step
-def add_reference_sequences_by_target(
-    dataset: pd.DataFrame,
-    reference_sequences: Dict[str, str],
-    name_column: str = "name",
-    sequence_column: str = "sequence",
-    fallback_reference_sequence: Optional[str] = None,
-) -> pd.DataFrame:
+def add_reference_sequences_by_target(dataset: pd.DataFrame, reference_sequences: Dict[str, str], name_column: str = "name", sequence_column: str = "sequence", fallback_reference_sequence: Optional[str] = None) -> pd.DataFrame:
     """Attach reference sequences to standardized RBD rows.
 
     Parameters
