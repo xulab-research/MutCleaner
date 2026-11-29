@@ -914,65 +914,75 @@ The following example shows the complete workflow for downloading,
 cleaning, saving the cleaned RBD-ACE2 dataset, and exporting the
 cleaning artifacts:
 ```python
+import multiprocessing
 import pickle
 from pathlib import Path
 
-from mutcleaner import download_rbd_ace2_source_file
-from mutcleaner.cleaners import (
-    create_rbd_ace2_cleaner,
-    clean_rbd_ace2_dataset,
-)
+import mutcleaner
+
+
+SOURCE_DOI_BY_FILENAME = {
+    "SARS-CoV-2-RBD_DMS_variants_bc_binding.csv": "10.1126/science.abo7896",
+    "SARS-CoV-2-RBD_Delta_bc_binding.csv": "10.1371/journal.ppat.1010592",
+    "SARS-CoV-2-RBD_DMS_Omicron_bc_binding.csv": "10.1371/journal.ppat.1010951",
+    "SARS-CoV-2-RBD_DMS_Omicron-XBB-BQ_bc_binding.csv": "10.1371/journal.ppat.1011901",
+    "SARS-CoV-2-RBD_DMS_Omicron-EG5-FLip-BA286_bc_binding.csv": "10.1093/ve/veae067"
+}
+
 
 def main():
-    # Prepare data
-    download_rbd_ace2_source_file("raw_dataset/RBD_ACE2_Dataset", overwrite=True)
-
-    # File settings
     raw_data_dir = Path("raw_dataset/RBD_ACE2_Dataset")
+    raw_data_dir.mkdir(parents=True, exist_ok=True)
+
     dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
+    if not dataset_file_paths:
+        mutcleaner.download_rbd_ace2_source_file(str(raw_data_dir), overwrite=True, sub_dataset=None)
+        dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
 
     for dataset_file_path in dataset_file_paths:
         dataset_name = dataset_file_path.stem
+        source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
+
         artifact_csv_dir = Path("logs/RBD_ACE2_Dataset") / dataset_name
         artifact_path = artifact_csv_dir / "artifacts.pkl"
-        cleaned_dataset_dir = (
-            Path("cleaned_dataset/cleaned_RBD_ACE2_Dataset") / dataset_name
-        )
-
+        cleaned_dataset_dir = Path("cleaned_dataset/cleaned_RBD_ACE2_Dataset") / dataset_name
         artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-        # Clean data
-        rbd_ace2_cleaning_pipeline = create_rbd_ace2_cleaner(dataset_file_path)
-        rbd_ace2_cleaning_pipeline, rbd_ace2_dataset = clean_rbd_ace2_dataset(
-            rbd_ace2_cleaning_pipeline
-        )
+        rbd_ace2_cleaning_pipeline = mutcleaner.cleaners.create_rbd_ace2_cleaner(dataset_file_path, config=None)
+        rbd_ace2_cleaning_pipeline, rbd_ace2_dataset = mutcleaner.cleaners.clean_rbd_ace2_dataset(rbd_ace2_cleaning_pipeline)
 
-        # Save data
-        rbd_ace2_dataset.save(str(cleaned_dataset_dir))
-        rbd_ace2_cleaning_pipeline.save_artifacts(artifact_path)
+        rbd_ace2_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
+            "source_doi": source_doi,
+            "source_url": f"https://doi.org/{source_doi}",
+            "measured_property": "Binding",
+            "measurement_type": "Δlog10Ka",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "Yeast display ACE2 titration (FACS)"
+        })
+        rbd_ace2_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
+        rbd_ace2_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-        # Read artifacts from the pickle file
-        with open(artifact_path, "rb") as file:
+        with artifact_path.open("rb") as file:
             artifacts = pickle.load(file)
 
         for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
+            artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
+
 
 if __name__ == "__main__":
-    import multiprocessing
-
     multiprocessing.freeze_support()
     main()
-
 ```
 
 You can also download a specific sub-dataset directly (see
 {py:func}`mutcleaner.utils.download_rbd_ace2_source_file` for details):
 
 ```python
-from mutcleaner import download_rbd_ace2_source_file
+import mutcleaner
 
-download_rbd_ace2_source_file(
+mutcleaner.download_rbd_ace2_source_file(
     "path/to/target/folder",
     sub_dataset="Omicron_EG5_FLip_BA286",
 )
