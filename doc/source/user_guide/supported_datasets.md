@@ -29,14 +29,14 @@ def main():
 
     # Save data
     hd_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-024-08370-4",
         "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
         "measured_property": "Expression",
         "measurement_type": "Normalized aPCA fitness",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Abundance protein fragment complementation assay (aPCA)",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Abundance protein fragment complementation assay (aPCA)"
     })
     hd_dataset.save("cleaned_dataset/cleaned_Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset", save_type="mutcleaner")
     hd_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -84,14 +84,14 @@ def main():
 
     # Save data
     hd_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-024-08370-4",
         "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
         "measured_property": "Stability",
         "measurement_type": "Sign-reversed scaled homologue-averaged folding ΔΔG",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Abundance protein fragment complementation assay (aPCA) with MoCHI thermodynamic modelling",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Abundance protein fragment complementation assay (aPCA) with MoCHI thermodynamic modelling"
     })
     hd_dataset.save("cleaned_dataset/cleaned_Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset", save_type="mutcleaner")
     hd_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -118,34 +118,34 @@ See {py:class}`mutcleaner.cleaners.HumanDomainomeSup4CleanerConfig` for details.
 ## ProteinGym DMS Substitutions Dataset
 
 ### Basic Usage
-The following example shows the complete workflow for downloading, cleaning,
-saving the cleaned ProteinGym DMS substitutions dataset, and exporting the
-cleaning artifacts:
+Place `ProteinGym_metadata.csv` in `raw_dataset/ProteinGym_DMS_Substitutions_Dataset/`.
+The cleaner matches each assay CSV in the ZIP to its metadata row by the complete
+`DMS_filename`, including the `.csv` extension. Each assay's output folder contains
+its own `metadata.json`, alongside `data.csv` and `wt.fasta`. A blank metadata
+value is saved as JSON `null`.
+
 ```python
 import pickle
 from pathlib import Path
-from mutcleaner import download_proteingym_source_file
-from mutcleaner.cleaners import (
-    create_proteingym_dms_substitutions_cleaner,
-    clean_proteingym_dms_substitutions_dataset,
-)
+
+import mutcleaner
 
 
 def main():
-    # Prepare data
-    download_proteingym_source_file("raw_dataset/ProteinGym_DMS_Substitutions_Dataset", overwrite=True)
-    # File settings
-    dataset_filepath = Path("raw_dataset/ProteinGym_DMS_Substitutions_Dataset/ProteinGym_DMS_substitutions.zip")
+    source_dir = Path("raw_dataset/ProteinGym_DMS_Substitutions_Dataset")
+    dataset_filepath = source_dir / "ProteinGym_DMS_substitutions.zip"
+    metadata_filepath = source_dir / "ProteinGym_metadata.csv"
+    if not dataset_filepath.exists():
+        mutcleaner.download_proteingym_source_file(str(source_dir))
+
     artifact_path = Path("logs/ProteinGym_DMS_Substitutions_Dataset/artifacts.pkl")
     artifact_csv_dir = Path("logs/ProteinGym_DMS_Substitutions_Dataset")
 
     artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    pg_cleaning_pipeline = create_proteingym_dms_substitutions_cleaner(dataset_filepath)
-    pg_cleaning_pipeline, pg_dataset = clean_proteingym_dms_substitutions_dataset(
-        pg_cleaning_pipeline
-    )
+    pg_cleaning_pipeline = mutcleaner.cleaners.create_proteingym_dms_substitutions_cleaner(dataset_filepath, config={"metadata_path": metadata_filepath})
+    pg_cleaning_pipeline, pg_dataset = mutcleaner.cleaners.clean_proteingym_dms_substitutions_dataset(pg_cleaning_pipeline)
 
     # Save data
     pg_dataset.save("cleaned_dataset/cleaned_ProteinGym_DMS_Substitutions_Dataset")
@@ -168,6 +168,10 @@ if __name__ == "__main__":
 
 ### Advanced Settings
 
+To clean one assay or a subset, pass the assay CSV or a directory of assay CSVs
+as the first argument. The same metadata table can cover a larger collection.
+Omit `metadata_path` to use the original DMS-only workflow.
+The `reference_metadata` artifact is then an empty table with the metadata headers.
 See {py:class}`mutcleaner.cleaners.ProteinGymCleanerConfig` for details.
 
 ## Protein cDNA Proteolysis Dataset
@@ -202,14 +206,14 @@ def main():
 
     # Save data
     cdna_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-023-06328-6",
         "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
         "measured_property": "Stability",
         "measurement_type": "ΔΔG",
         "label_unit": "kcal/mol",
         "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "cDNA display proteolysis"
     })
     cdna_dataset.save("cleaned_dataset/cleaned_Protein_cDNA_Proteolysis_ddG_Dataset")
     cdna_cleaning_pipeline.save_artifacts(artifact_path)
@@ -264,14 +268,14 @@ def main():
 
     # Save data
     cdna_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-023-06328-6",
         "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
         "measured_property": "Stability",
         "measurement_type": "ΔG",
         "label_unit": "kcal/mol",
         "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "cDNA display proteolysis"
     })
     cdna_dataset.save("cleaned_dataset/cleaned_Protein_cDNA_Proteolysis_dG_Dataset")
     cdna_cleaning_pipeline.save_artifacts(artifact_path)
@@ -325,14 +329,14 @@ def main():
 
         # Save data
         ddgdtm_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
             "source_doi": "10.1038/s43588-024-00716-2",
             "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
             "measured_property": "Stability",
             "measurement_type": "ΔΔG",
             "label_unit": "kcal/mol",
             "label_direction": "higher_is_more",
-            "assay": "Protein unfolding measurements (multiple methods)",
-            "mutcleaner_version": mutcleaner.__version__
+            "assay": "Protein unfolding measurements (multiple methods)"
         })
         ddgdtm_dataset.save(f"cleaned_dataset/cleaned_ddG_Dataset/{data_file}", save_type="mutcleaner")
         ddgdtm_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -387,14 +391,14 @@ def main():
 
         # Save data
         ddgdtm_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
             "source_doi": "10.1038/s43588-024-00716-2",
             "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
             "measured_property": "Stability",
             "measurement_type": "ΔTm",
             "label_unit": "°C",
             "label_direction": "higher_is_more",
-            "assay": "Thermal denaturation measurements (multiple methods)",
-            "mutcleaner_version": mutcleaner.__version__
+            "assay": "Thermal denaturation measurements (multiple methods)"
         })
         ddgdtm_dataset.save(f"cleaned_dataset/cleaned_dTm_Dataset/{data_file}", save_type="mutcleaner")
         ddgdtm_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -463,14 +467,14 @@ def main():
         reference_dataset = archstabms1e10_sup4_dataset.filter_by_reference(reference_id)
         reference_dataset.name = archstabms1e10_sup4_dataset.name
         reference_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
             "source_doi": "10.1038/s41586-024-07966-0",
             "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
             "measured_property": measured_property,
             "measurement_type": measurement_type,
             "label_unit": "dimensionless",
             "label_direction": "higher_is_more",
-            "assay": assay,
-            "mutcleaner_version": mutcleaner.__version__
+            "assay": assay
         })
         reference_dataset.save("cleaned_dataset/cleaned_ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset", save_type="mutcleaner")
     archstabms1e10_sup4_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -539,14 +543,14 @@ def main():
         reference_dataset = archstabms1e10_sup5_dataset.filter_by_reference(reference_id)
         reference_dataset.name = archstabms1e10_sup5_dataset.name
         reference_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
             "source_doi": "10.1038/s41586-024-07966-0",
             "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
             "measured_property": measured_property,
             "measurement_type": measurement_type,
             "label_unit": "kcal/mol",
             "label_direction": "lower_is_more",
-            "assay": "AbundancePCA and BindingPCA" if library == "3" else "AbundancePCA",
-            "mutcleaner_version": mutcleaner.__version__
+            "assay": "AbundancePCA and BindingPCA" if library == "3" else "AbundancePCA"
         })
         reference_dataset.save("cleaned_dataset/cleaned_ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset", save_type="mutcleaner")
     archstabms1e10_sup5_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -616,14 +620,14 @@ def main():
 
     # Save data
     antitoxin_pard3_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41559-022-01688-0",
         "source_url": "https://www.nature.com/articles/s41559-022-01688-0",
         "measured_property": "Organismal Fitness",
         "measurement_type": "Normalized fitness difference (variant minus wild type)",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Pooled competitive growth assay",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Pooled competitive growth assay"
     })
     antitoxin_pard3_dataset.save("cleaned_dataset/cleaned_Antitoxin_ParD3_Epistasis_Dataset", save_type="mutcleaner")
     antitoxin_pard3_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -686,14 +690,14 @@ def main():
 
     # Save data
     trpb_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1073/pnas.2400439121",
         "source_url": "https://www.pnas.org/doi/10.1073/pnas.2400439121",
         "measured_property": "Organismal Fitness",
         "measurement_type": "Normalized growth fitness difference (variant minus parent)",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Pooled-culture enrichment assay",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Pooled-culture enrichment assay"
     })
     trpb_dataset.save("cleaned_dataset/cleaned_TrpB_Epistasis_Dataset", save_type="mutcleaner")
     trpb_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -747,14 +751,14 @@ def main():
 
     # Save data
     dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1002/pro.70112",
         "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
         "measured_property": "Expression",
         "measurement_type": "Expression fitness score",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing"
     })
     dataset.save("cleaned_dataset/cleaned_Protein_Human_Myoglobin_Epistasis_Dataset", save_type="mutcleaner")
     pipeline.save_artifacts(artifact_path, format="pickle")
@@ -810,14 +814,14 @@ def main():
 
     # Save data
     ctxm_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1073/pnas.2313513121",
         "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
         "measured_property": "Organismal Fitness",
         "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Ampicillin selection and deep sequencing",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Ampicillin selection and deep sequencing"
     })
     ctxm_dataset.save("cleaned_dataset/cleaned_CTXM_Epistasis_Dataset")
     ctxm_cleaning_pipeline.save_artifacts(artifact_path)
@@ -870,14 +874,14 @@ def main():
 
     # Save data
     ctxm_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1073/pnas.2313513121",
         "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
         "measured_property": "Organismal Fitness",
         "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Cefotaxime selection and deep sequencing",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Cefotaxime selection and deep sequencing"
     })
     ctxm_dataset.save("cleaned_dataset/cleaned_CTXM_Epistasis_Dataset")
     ctxm_cleaning_pipeline.save_artifacts(artifact_path)
@@ -1168,14 +1172,14 @@ def main():
 
     # Save data
     mgnify_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.64898/2026.05.19.726285",
         "source_url": "https://www.biorxiv.org/content/10.64898/2026.05.19.726285v1",
         "measured_property": "Stability",
         "measurement_type": "ΔΔG",
         "label_unit": "kcal/mol",
         "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "cDNA display proteolysis"
     })
     mgnify_dataset.save("cleaned_dataset/cleaned_MGnify_ddG_Dataset", save_type="mutcleaner")
     mgnify_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
@@ -1228,14 +1232,14 @@ def main():
     # Save data
     # The provider of the preprocessed data identifies fitness as the original ddG_ML column.
     codon_cdna_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-023-06328-6",
         "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
         "measured_property": "Stability",
         "measurement_type": "ΔΔG",
         "label_unit": "kcal/mol",
         "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "cDNA display proteolysis"
     })
     codon_cdna_dataset.save("cleaned_dataset/cleaned_Codon_cDNA_Proteolysis_Dataset")
     codon_cdna_cleaning_pipeline.save_artifacts(artifact_path)
@@ -1346,14 +1350,14 @@ def main():
 
     # Save data
     dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1002/pro.70112",
         "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
         "measured_property": "Expression",
         "measurement_type": "Expression fitness score",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
-        "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing",
-        "mutcleaner_version": mutcleaner.__version__
+        "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing"
     })
     dataset.save("cleaned_dataset/cleaned_Codon_Human_Myoglobin_Epistasis_Dataset", save_type="mutcleaner")
     pipeline.save_artifacts(artifact_path, format="pickle")
