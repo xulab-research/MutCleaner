@@ -1,12 +1,7 @@
 import pandas as pd
 
 
-def expand_mutations(
-    dataset: pd.DataFrame,
-    mutation_column: str = "mut_info",
-    label_column: str = "fitness",
-    sep: str = ",",
-) -> pd.DataFrame:
+def expand_mutations(dataset: pd.DataFrame, mutation_column: str = "mut_info", label_column: str = "fitness", sep: str = ",") -> pd.DataFrame:
     """Expand single and double mutation records into a long-format table.
 
     Each input row contains two single mutations (described by separate
@@ -49,12 +44,7 @@ def expand_mutations(
     return pd.concat([part1, part2, part3], ignore_index=True)
 
 
-def map_ambler_positions(
-    dataset: pd.DataFrame,
-    mapping: dict[str, str],
-    mutation_column: str = "mut_info",
-    sep: str = ",",
-) -> pd.DataFrame:
+def map_ambler_positions(dataset: pd.DataFrame, mapping: dict[str, str], mutation_column: str = "mut_info", sep: str = ",") -> pd.DataFrame:
     """Remap mutation positions from Ambler numbering to sequence numbering.
 
     The mutation descriptors in the dataset use Ambler numbering, which is
