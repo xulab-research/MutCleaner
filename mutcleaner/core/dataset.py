@@ -756,8 +756,9 @@ class MutationDataset:
         - {base_dir}/{reference_id}/wt.fasta: wild-type reference sequence
         - {base_dir}/{reference_id}/metadata.json: dataset metadata, reference information, and statistics for rows written to data.csv
 
-        Reference information and export statistics take precedence over dataset
-        metadata with the same keys.
+        Fields in the reference sequence's ``metadata["dataset_metadata"]``
+        override dataset-wide metadata. Reference information and export
+        statistics take precedence over both.
 
         Parameters
         ----------
@@ -959,6 +960,7 @@ class MutationDataset:
             # amino acids for proteins and nucleotides for DNA/RNA.
             metadata = {
                 **self.metadata,
+                **ref_sequence.metadata.get("dataset_metadata", {}),
                 "reference_id": ref_id,
                 "sequence_name": ref_sequence.name,
                 "sequence_type": type(ref_sequence).__name__,
@@ -1060,6 +1062,10 @@ class MutationDataset:
         """
         Load a dataset from mutcleaner reference-based format.
 
+        User metadata from each directory is restored to its reference
+        sequence's ``metadata["dataset_metadata"]``. A stored ``sequence_name``
+        takes precedence over the FASTA header, including when the original name was null.
+
         Expected directory structure::
 
             base_dir/
@@ -1131,6 +1137,11 @@ class MutationDataset:
 
         total_loaded = 0
         skipped_dirs = []
+        generated_fields = {
+            "reference_id", "sequence_name", "sequence_type", "sequence_length", "position_unit",
+            "num_mutation_sets", "total_mutations", "covered_positions", "coverage_percentage",
+            "num_unique_labels", "has_unlabeled", "dataset_name"
+        }
 
         # Process each reference directory
         for ref_dir in tqdm(ref_dirs, desc="Loading dataset from mutcleaner format "):
@@ -1151,6 +1162,7 @@ class MutationDataset:
 
             # Restore the original reference ID and check the declared sequence type.
             original_ref_id = ref_dir.name  # Default to directory name
+            metadata = {}
 
             if metadata_path.exists():
                 try:
@@ -1160,6 +1172,7 @@ class MutationDataset:
                     stored_type = metadata.get("sequence_type")
                 except Exception as e:
                     print(f"Warning: Could not load metadata for {ref_dir.name}: {e}")
+                    metadata = {}
                 else:
                     if stored_type is not None and SEQUENCE_TYPE_MAP.get(stored_type) is not sequence_class:
                         raise ValueError(f"Reference directory {ref_dir.name!r} declares sequence type {stored_type!r}, but {sequence_type!r} was requested")
@@ -1172,6 +1185,10 @@ class MutationDataset:
                     continue
 
                 ref_sequence = list(sequences.values())[0]  # Get first sequence
+                ref_sequence.name = metadata.get("sequence_name", ref_sequence.name)
+                reference_metadata = {key: value for key, value in metadata.items() if key not in generated_fields}
+                if reference_metadata:
+                    ref_sequence.metadata["dataset_metadata"] = reference_metadata
                 dataset.add_reference_sequence(original_ref_id, ref_sequence)
 
                 # Load mutation data
