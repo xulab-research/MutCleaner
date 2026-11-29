@@ -13,9 +13,7 @@ if TYPE_CHECKING:
 
 
 @pipeline_step
-def read_codon_dms_substitutions_dataset(
-    data_path: Union[str, Path],
-) -> pd.DataFrame:
+def read_codon_dms_substitutions_dataset(data_path: Union[str, Path]) -> pd.DataFrame:
     """
     Read and combine all assays in the Codon DMS Substitutions Dataset.
 
