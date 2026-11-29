@@ -1,14 +1,19 @@
 # mutcleaner/cleaners/proteingym_dms_substitutions_custom_cleaners.py
 from __future__ import annotations
 
-import pandas as pd
+import shutil
+import tempfile
+import zipfile
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import pandas as pd
+from tqdm import tqdm
 
 from ..core.pipeline import multiout_step
 
 if TYPE_CHECKING:
-    from typing import List, Tuple, Union
+    from typing import List, Optional, Union
 
 __all__ = ["read_proteingym_dms_substitutions_data"]
 
@@ -17,49 +22,37 @@ def __dir__() -> List[str]:
     return __all__
 
 
-# Protein Gym data reader function
-@multiout_step(main="success", failed="failed")
-def read_proteingym_dms_substitutions_data(
-    data_path: Union[str, Path],
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+@multiout_step(main="success", failed="failed", reference_metadata="reference_metadata")
+def read_proteingym_dms_substitutions_data(data_path: Union[str, Path], metadata_path: Optional[Union[str, Path]] = None) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
-    Read and combine multiple ProteinGym datasets from a directory or zip file.
-
-    ProteinGym datasets are stored as individual CSV files, one per protein.
-    This function combines them into a single DataFrame for unified processing.
-    Each file contains columns: mutant, mutated_sequence, DMS_score, and various prediction methods.
+    Read ProteinGym substitution assays and optionally join their metadata by filename.
 
     Parameters
     ----------
     data_path : Union[str, Path]
-        Path to directory containing ProteinGym CSV files or path to zip file
+        Directory of assay CSV files, a ZIP containing them, or a single assay CSV.
+    metadata_path : str or Path, optional
+        CSV containing one row per assay, keyed by DMS_filename.
 
     Returns
     -------
-    Tuple[pd.DataFrame, pd.DataFrame]
-        (success_dataframe, failed_dataframe) - successfully processed data and failed file info
+    MultiOutput
+        Combined mutation rows in ``main`` and failed file details in ``side["failed"]``.
+        ``side["reference_metadata"]`` contains the matched metadata rows, one per
+        assay, with missing values represented by None. It is empty for DMS-only input.
 
     Raises
     ------
     FileNotFoundError
         If data_path does not exist
     ValueError
-        If no CSV files found or required columns missing
+        If no assay files can be processed, or a filename mapping is missing or ambiguous.
 
     Examples
     --------
-    Process directory of ProteinGym CSV files:
-    >>> success_df, failed_df = read_proteingym_dms_substitutions_data("DMS_ProteinGym_substitutions/")
-
-    Process zip file:
-    >>> success_df, failed_df = read_proteingym_dms_substitutions_data("DMS_ProteinGym_substitutions.zip")
+    >>> result = read_proteingym_dms_substitutions_data("ProteinGym_DMS_substitutions.zip", metadata_path="ProteinGym_metadata.csv")
+    >>> assay_metadata = result.side["reference_metadata"]
     """
-    import shutil
-    import tempfile
-    import zipfile
-
-    from tqdm import tqdm
-
     data_path = Path(data_path)
 
     if not data_path.exists():
@@ -86,6 +79,8 @@ def read_proteingym_dms_substitutions_data(
                 if item.is_dir() and any(item.glob("*.csv")):
                     data_dirs.append(item)
 
+            if not data_dirs and any(temp_dir.glob("*.csv")):
+                data_dirs.append(temp_dir)
             if not data_dirs:
                 raise ValueError("No directories with CSV files found in zip")
 
@@ -98,15 +93,18 @@ def read_proteingym_dms_substitutions_data(
                 shutil.rmtree(temp_dir)
             raise RuntimeError(f"Failed to extract zip file: {e}")
 
-    else:
-        # Direct directory processing
+    elif data_path.is_dir():
         working_dir = data_path
-
-    if not working_dir.is_dir():
-        raise ValueError(f"Working directory is not a directory: {working_dir}")
+    elif data_path.suffix.lower() == ".csv":
+        working_dir = data_path.parent
+    else:
+        raise ValueError(f"Expected a ProteinGym ZIP file, directory or assay CSV: {data_path}")
 
     # Find all CSV files
-    csv_files = list(working_dir.glob("*.csv"))
+    csv_files = [data_path] if data_path.is_file() and data_path.suffix.lower() == ".csv" else list(working_dir.glob("*.csv"))
+    if metadata_path is not None:
+        metadata_path = Path(metadata_path).resolve()
+        csv_files = [csv_file for csv_file in csv_files if csv_file.resolve() != metadata_path]
     if not csv_files:
         error_msg = f"No CSV files found in {working_dir}"
         if temp_dir:
@@ -146,6 +144,8 @@ def read_proteingym_dms_substitutions_data(
 
                 # Add protein name column
                 df["name"] = protein_name
+                if metadata_path is not None:
+                    df["DMS_filename"] = csv_file.name
 
                 # Reorder columns: put standard columns first
                 standard_columns = ["name", "mutant", "mutated_sequence", "DMS_score"]
@@ -187,10 +187,10 @@ def read_proteingym_dms_substitutions_data(
     # Log processing results
     total_files = len(csv_files)
     success_files = len(combined_data)
+    del combined_data
     failed_files = len(failed_data)
 
     tqdm.write(f"Successfully processed {success_files}/{total_files} files")
-    tqdm.write(f"Combined ProteinGym dataset shape: {success_df.shape}")
 
     if failed_files > 0:
         tqdm.write(f"Failed to process {failed_files} files")
@@ -198,4 +198,28 @@ def read_proteingym_dms_substitutions_data(
             error_types = failed_df["error_type"].value_counts()
             tqdm.write(f"Error types: {dict(error_types)}")
 
-    return success_df, failed_df
+    metadata_columns = ["DMS_filename", "source_doi", "source_url", "measured_property", "label_direction", "assay"]
+    if metadata_path is not None:
+        metadata = pd.read_csv(metadata_path, skipinitialspace=True, keep_default_na=False, dtype=str, usecols=lambda column: column.strip() in metadata_columns)
+        metadata = metadata.rename(columns=str.strip)[metadata_columns]
+        for column in metadata_columns:
+            metadata[column] = metadata[column].str.strip()
+        filenames = metadata["DMS_filename"]
+        if filenames.eq("").any():
+            raise ValueError("Empty DMS_filename in ProteinGym metadata")
+        duplicate_filenames = filenames[filenames.duplicated()].unique()
+        if len(duplicate_filenames):
+            raise ValueError(f"Duplicate DMS_filename in ProteinGym metadata: {', '.join(duplicate_filenames)}")
+        assay_filenames = success_df["DMS_filename"].unique()
+        missing_filenames = sorted(set(assay_filenames).difference(filenames))
+        if missing_filenames:
+            raise ValueError(f"Missing ProteinGym metadata for: {', '.join(missing_filenames)}")
+
+        reference_metadata = metadata.loc[filenames.isin(assay_filenames)].astype(object).replace("", None)
+        # Repeated assay annotations share categorical codes across mutation rows.
+        success_df = success_df.merge(reference_metadata.astype("category"), on="DMS_filename", how="left", validate="many_to_one", suffixes=(None, None))
+    else:
+        reference_metadata = pd.DataFrame(columns=metadata_columns)
+
+    tqdm.write(f"Combined ProteinGym dataset shape: {success_df.shape}")
+    return success_df, failed_df, reference_metadata
