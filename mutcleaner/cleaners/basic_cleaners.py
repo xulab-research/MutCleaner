@@ -138,17 +138,7 @@ def read_dataset(file_path: Union[str, Path], file_format: Optional[str] = None,
 
 
 @pipeline_step
-def merge_columns(
-    dataset: pd.DataFrame,
-    columns_to_merge: List[str],
-    new_column_name: str,
-    separator: str = "_",
-    drop_original: bool = False,
-    na_rep: Optional[str] = None,
-    prefix: Optional[str] = None,
-    suffix: Optional[str] = None,
-    custom_formatter: Optional[Callable[[pd.Series], str]] = None,
-) -> pd.DataFrame:
+def merge_columns(dataset: pd.DataFrame, columns_to_merge: List[str], new_column_name: str, separator: str = "_", drop_original: bool = False, na_rep: Optional[str] = None, prefix: Optional[str] = None, suffix: Optional[str] = None, custom_formatter: Optional[Callable[[pd.Series], str]] = None) -> pd.DataFrame:
     """Merge multiple columns into a single column using a separator
 
     This function combines values from multiple columns into a new column,
@@ -293,18 +283,7 @@ def merge_columns(
 
 
 @pipeline_step
-def split_columns(
-    dataset: pd.DataFrame,
-    column_to_split: str,
-    new_column_names: List[str],
-    separator: str = "_",
-    max_splits: Optional[int] = None,
-    drop_original: bool = False,
-    fill_value: Optional[str] = "NaN",
-    strip_whitespace: bool = True,
-    regex: bool = False,
-    custom_splitter: Optional[Callable[[str], List[str]]] = None,
-) -> pd.DataFrame:
+def split_columns(dataset: pd.DataFrame, column_to_split: str, new_column_names: List[str], separator: str = "_", max_splits: Optional[int] = None, drop_original: bool = False, fill_value: Optional[str] = "NaN", strip_whitespace: bool = True, regex: bool = False, custom_splitter: Optional[Callable[[str], List[str]]] = None) -> pd.DataFrame:
     """Split a single column into multiple columns using a separator
 
     This function splits values from one column into multiple new columns,
@@ -548,11 +527,7 @@ def split_columns(
 
 
 @pipeline_step
-def extract_and_rename_columns(
-    dataset: pd.DataFrame,
-    column_mapping: Dict[str, str],
-    required_columns: Optional[Sequence[str]] = None,
-) -> pd.DataFrame:
+def extract_and_rename_columns(dataset: pd.DataFrame, column_mapping: Dict[str, str], required_columns: Optional[Sequence[str]] = None) -> pd.DataFrame:
     """
     Extract useful columns and rename them to standard format.
 
@@ -622,12 +597,7 @@ def extract_and_rename_columns(
 
 
 @multiout_step(main="success", failed="failed")
-def filter_and_clean_data(
-    dataset: pd.DataFrame,
-    filters: Optional[Dict[str, Union[Any, Callable[[pd.Series], pd.Series]]]] = None,
-    exclude_patterns: Optional[Dict[str, Union[str, List[str]]]] = None,
-    drop_na_columns: Optional[List[str]] = None,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def filter_and_clean_data(dataset: pd.DataFrame, filters: Optional[Dict[str, Union[Any, Callable[[pd.Series], pd.Series]]]] = None, exclude_patterns: Optional[Dict[str, Union[str, List[str]]]] = None, drop_na_columns: Optional[List[str]] = None) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Filter and clean data based on specified conditions.
 
@@ -739,14 +709,7 @@ def filter_and_clean_data(
 
 
 @pipeline_step
-def convert_data_types(
-    dataset: pd.DataFrame,
-    type_conversions: Dict[str, Union[str, Type, np.dtype]],
-    handle_errors: str = "coerce",
-    optimize_memory: bool = True,
-    use_batch_processing: bool = False,
-    chunk_size: int = 10000,
-) -> pd.DataFrame:
+def convert_data_types(dataset: pd.DataFrame, type_conversions: Dict[str, Union[str, Type, np.dtype]], handle_errors: str = "coerce", optimize_memory: bool = True, use_batch_processing: bool = False, chunk_size: int = 10000) -> pd.DataFrame:
     """
     Convert data types for specified columns.
 
@@ -1450,17 +1413,7 @@ def infer_wildtype_sequences(dataset: pd.DataFrame, name_column: str = "name", m
 
 
 @pipeline_step
-def aggregate_labels_by_name(
-    dataset: pd.DataFrame,
-    name_columns: Union[str, Sequence[str]],
-    label_columns: Union[str, Sequence[str]],
-    remove_origin_columns: bool = True,
-    strategy: Union[str, Callable[[pd.DataFrame, List[str]], pd.Series]] = "mean",
-    *,
-    nearest_by: Optional[Union[Sequence[Tuple[str, float]], Dict[str, float]]] = None,
-    nearest_weights: Optional[Union[Sequence[Tuple[str, float]], Dict[str, float]]] = None,
-    output_suffix: Optional[str] = None,
-) -> pd.DataFrame:
+def aggregate_labels_by_name(dataset: pd.DataFrame, name_columns: Union[str, Sequence[str]], label_columns: Union[str, Sequence[str]], remove_origin_columns: bool = True, strategy: Union[str, Callable[[pd.DataFrame, List[str]], pd.Series]] = "mean", *, nearest_by: Optional[Union[Sequence[Tuple[str, float]], Dict[str, float]]] = None, nearest_weights: Optional[Union[Sequence[Tuple[str, float]], Dict[str, float]]] = None, output_suffix: Optional[str] = None) -> pd.DataFrame:
     """
     Resolve/aggregate label columns for rows sharing the same (composite) name.
     Supports built-in strategies ('mean', 'first', 'nearest') or a custom callable.
@@ -1638,12 +1591,7 @@ def aggregate_labels_by_name(
 
 
 @pipeline_step
-def average_labels_by_name(
-    dataset: pd.DataFrame,
-    name_columns: Union[str, Sequence[str]],
-    label_columns: Union[str, Sequence[str]],
-    remove_origin_columns: bool = True,
-) -> pd.DataFrame:
+def average_labels_by_name(dataset: pd.DataFrame, name_columns: Union[str, Sequence[str]], label_columns: Union[str, Sequence[str]], remove_origin_columns: bool = True) -> pd.DataFrame:
     """
     Average label columns for rows sharing the same name.
 
@@ -2008,12 +1956,7 @@ def convert_to_mutation_dataset_format(df: pd.DataFrame, name_column: str = "nam
 
 
 @pipeline_step
-def replace_in_column(
-    df: pd.DataFrame,
-    name_column: str,
-    old: str,
-    new: str = "",
-) -> pd.DataFrame:
+def replace_in_column(df: pd.DataFrame, name_column: str, old: str, new: str = "") -> pd.DataFrame:
     """
     Replace or remove a literal substring in a specified DataFrame column.
 
@@ -2095,11 +2038,7 @@ def replace_in_column(
 
 
 @pipeline_step
-def add_columns(
-    dataset: pd.DataFrame,
-    columns_to_add: Dict[str, Any],
-    overwrite: bool = True,
-) -> pd.DataFrame:
+def add_columns(dataset: pd.DataFrame, columns_to_add: Dict[str, Any], overwrite: bool = True) -> pd.DataFrame:
     """
     Add multiple constant-valued columns to a DataFrame using a dictionary.
 
@@ -2162,16 +2101,7 @@ def add_columns(
 
 
 @multiout_step(main="successful", failed="failed")
-def subtract_labels_by_wt(
-    dataset: pd.DataFrame,
-    name_column: str,
-    label_columns: Union[str, Sequence[str]],
-    mutation_column: str,
-    wt_identifier: str = "wt",
-    suffix: str = "_minus_wt",
-    in_place: bool = False,
-    drop_wt_row: bool = False,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def subtract_labels_by_wt(dataset: pd.DataFrame, name_column: str, label_columns: Union[str, Sequence[str]], mutation_column: str, wt_identifier: str = "wt", suffix: str = "_minus_wt", in_place: bool = False, drop_wt_row: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     For each group defined by ``name_column``, subtract the group's WT label values
     (where ``mutation_column == wt_identifier``) from all rows' label values.
@@ -2307,15 +2237,7 @@ def subtract_labels_by_wt(
 
 
 @pipeline_step
-def remap_mutation_positions_by_name(
-    dataset: pd.DataFrame,
-    position_offsets: Optional[Dict[Any, int]] = None,
-    position_maps: Optional[Dict[Any, Dict[int, int]]] = None,
-    name_column: str = "name",
-    mutation_column: str = "mut_info",
-    mutation_separator: str = ",",
-    strict: bool = True,
-) -> pd.DataFrame:
+def remap_mutation_positions_by_name(dataset: pd.DataFrame, position_offsets: Optional[Dict[Any, int]] = None, position_maps: Optional[Dict[Any, Dict[int, int]]] = None, name_column: str = "name", mutation_column: str = "mut_info", mutation_separator: str = ",", strict: bool = True) -> pd.DataFrame:
     """Remap mutation positions using name-specific offsets or position maps.
 
     Fixed offsets are suitable when source and target numbering systems differ
@@ -2465,13 +2387,7 @@ def remap_mutation_positions_by_name(
 
 
 @multiout_step(main="success", failed="failed")
-def add_sequences_to_dataset(
-    dataset: pd.DataFrame,
-    sequence_source: Union[Dict[str, str], str, Path],
-    name_column: str = "name",
-    sequence_column: str = "sequence",
-    header_parser: Optional[Callable[[str], Tuple[str, Dict[str, str]]]] = None,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def add_sequences_to_dataset(dataset: pd.DataFrame, sequence_source: Union[Dict[str, str], str, Path], name_column: str = "name", sequence_column: str = "sequence", header_parser: Optional[Callable[[str], Tuple[str, Dict[str, str]]]] = None) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Add full wild-type sequences to the dataset from sequence dictionary
 
     This function maps sequences from a dictionary to the dataset. Records without
@@ -2565,14 +2481,7 @@ def add_sequences_to_dataset(
 
 
 @multiout_step(main="success", failed="failed")
-def filter_stop_codon_mutations(
-    dataset: pd.DataFrame,
-    mutation_column: str = "mut_info",
-    mutation_sep: str = ",",
-    alphabet: Optional[BaseAlphabet] = None,
-    *,
-    offset: int,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def filter_stop_codon_mutations(dataset: pd.DataFrame, mutation_column: str = "mut_info", mutation_sep: str = ",", alphabet: Optional[BaseAlphabet] = None, *, offset: int) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Filter records containing mutations that introduce stop codons.
 
