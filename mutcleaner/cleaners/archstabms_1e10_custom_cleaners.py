@@ -24,12 +24,7 @@ def __dir__() -> List[str]:
 
 
 @pipeline_step
-def compute_mutations(
-    dataset: pd.DataFrame,
-    name_column: str = "name",
-    WT_column: str = "WT",
-    mut_seq: str = "mut_seq",
-) -> pd.DataFrame:
+def compute_mutations(dataset: pd.DataFrame, name_column: str = "name", WT_column: str = "WT", mut_seq: str = "mut_seq") -> pd.DataFrame:
     """compute the mutations by the wt_seq and mut_seq and generate mutation column
 
     Parameters
@@ -79,12 +74,7 @@ def compute_mutations(
 
 
 @pipeline_step
-def add_wild_type_sequences_by_library(
-    dataset: pd.DataFrame,
-    library_sequences: Dict[int, str],
-    library_column: str = "library",
-    sequence_column: str = "wt_sequence",
-) -> pd.DataFrame:
+def add_wild_type_sequences_by_library(dataset: pd.DataFrame, library_sequences: Dict[int, str], library_column: str = "library", sequence_column: str = "wt_sequence") -> pd.DataFrame:
     """Add wild-type sequences based on library identifiers.
 
     Parameters
@@ -119,13 +109,7 @@ def add_wild_type_sequences_by_library(
 
 
 @multiout_step(main="success", failed="failed")
-def convert_pairwise_couplings_to_ddg(
-    dataset: pd.DataFrame,
-    group_columns: Optional[List[str]] = None,
-    mutation_column: str = "mut_info",
-    label_column: str = "label",
-    mutation_separator: str = ",",
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def convert_pairwise_couplings_to_ddg(dataset: pd.DataFrame, group_columns: Optional[List[str]] = None, mutation_column: str = "mut_info", label_column: str = "label", mutation_separator: str = ",") -> Tuple[pd.DataFrame, pd.DataFrame]:
     """Convert pairwise energetic couplings to double-mutant free-energy changes.
 
     For a double mutant containing mutations A and B, the total free-energy
