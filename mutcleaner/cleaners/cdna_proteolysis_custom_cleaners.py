@@ -25,10 +25,7 @@ def __dir__() -> List[str]:
     return __all__
 
 
-def _infer_wt_sequence(
-    mut_info: str,
-    mut_seq: str,
-) -> str:
+def _infer_wt_sequence(mut_info: str, mut_seq: str) -> str:
 
     mutation_set = MutationSet.from_string(
         mut_info,
@@ -60,14 +57,7 @@ def _infer_wt_sequence(
 
 
 @multiout_step(main="success", failed="failed")
-def validate_wt_sequence(
-    dataset: pd.DataFrame,
-    name_column: str,
-    mutation_column: str,
-    sequence_column: str,
-    wt_identifier: str = "wt",
-    num_workers: int = 4,
-) -> Tuple[pd.DataFrame, pd.DataFrame]:
+def validate_wt_sequence(dataset: pd.DataFrame, name_column: str, mutation_column: str, sequence_column: str, wt_identifier: str = "wt", num_workers: int = 4) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
     Validate wild-type (WT) sequences per protein/name group by checking
     consistency between the *explicit* WT row (if present) and the WT sequence
@@ -223,13 +213,7 @@ def validate_wt_sequence(
     return successful_df, failed_df
 
 
-def validate_wt_sequence_grouped(
-    group_data: Tuple[Any, pd.DataFrame],
-    name_column: str,
-    mutation_column: str,
-    sequence_column: str,
-    wt_identifier: str = "wt",
-) -> Tuple[List[Dict[str, Any]], str]:
+def validate_wt_sequence_grouped(group_data: Tuple[Any, pd.DataFrame], name_column: str, mutation_column: str, sequence_column: str, wt_identifier: str = "wt") -> Tuple[List[Dict[str, Any]], str]:
     """
     Validate one protein/name group by comparing the explicit WT row with
     the WT sequence inferred from each mutant row.
