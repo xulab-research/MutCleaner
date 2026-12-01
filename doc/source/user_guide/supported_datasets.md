@@ -1104,6 +1104,18 @@ Alternatively, you can download it from
 See {py:class}`mutcleaner.cleaners.RBDAntibodyCleanerConfig` for details.
 
 
+## FLIGHTED TEV protease fitness
+
+Use `flighted_fitnesses.csv` and `TEV_wt_sequence.fasta` from the `TEV_Landscape` files on [Zenodo](https://doi.org/10.5281/zenodo.10779337), published with [Sundar et al.](https://doi.org/10.1101/2024.03.26.586797). The cleaner compares the complete sequences with the supplied reference and subtracts the measured wild-type `Fitness Mean` before exporting the variants.
+
+```python
+from mutcleaner.cleaners import clean_tev_protease_dataset, create_tev_protease_cleaner
+
+pipeline = create_tev_protease_cleaner("flighted_fitnesses.csv", reference_fasta="TEV_wt_sequence.fasta")
+pipeline, dataset = clean_tev_protease_dataset(pipeline)
+dataset.save("cleaned_dataset/tev_protease", save_type="mutcleaner")
+```
+
 ## Chitosanase dTm Dataset
 
 ### Basic Usage
