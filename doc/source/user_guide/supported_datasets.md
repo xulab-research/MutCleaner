@@ -422,6 +422,18 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.DdgDtmCleanerConfig` for details.
 
+## DBD-2017 AncSR1+11P
+
+This cleaner starts from one prepared AncSR1+11P table for ERE or SRE. The table must contain `reference_id`, `variant5`, `meanF_pooled`, and `mutations`. Mark the single wild-type row by setting `mutations` to `WT`. The cleaner checks that reported substitutions agree with `variant5` after converting the source numbering to zero-based reference indices. To compare ERE and SRE on the same variants, restrict the input tables to the shared variants before running the cleaner. The output label is pooled mean fluorescence minus the matching wild-type value. See [Starr et al.](https://doi.org/10.1038/nature23902) and their [published read-count processing code](https://github.com/JoeThorntonLab/nature-2017_RH-scanning) for preparation from raw reads.
+
+```python
+from mutcleaner.cleaners import clean_dbd_2017_dataset, create_dbd_2017_cleaner
+
+pipeline = create_dbd_2017_cleaner("AncSR1+11P_ERE.shared.csv")
+pipeline, dataset = clean_dbd_2017_dataset(pipeline)
+dataset.save("cleaned_dataset/dbd_2017", save_type="mutcleaner")
+```
+
 ## ArchStabMS1E10 Epistasis Dataset
 
 ### ArchStabMS1E10 Epistasis Sup4 Dataset
