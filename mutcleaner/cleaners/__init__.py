@@ -80,6 +80,11 @@ from .codon_cdna_proteolysis_cleaner import (
     create_codon_cdna_proteolysis_cleaner,
     clean_codon_cdna_proteolysis_dataset,
 )
+from .dhfr_codon_cleaner import (
+    DHFRCodonCleanerConfig,
+    clean_dhfr_codon_dataset,
+    create_dhfr_codon_cleaner,
+)
 from .codon_dms_substitutions_cleaner import (
     CodonDMSSubstitutionsCleanerConfig,
     create_codon_dms_substitutions_cleaner,
@@ -140,6 +145,9 @@ __all__ = [
     "CodoncDNAProteolysisCleanerConfig",
     "create_codon_cdna_proteolysis_cleaner",
     "clean_codon_cdna_proteolysis_dataset",
+    "DHFRCodonCleanerConfig",
+    "clean_dhfr_codon_dataset",
+    "create_dhfr_codon_cleaner",
     "CodonDMSSubstitutionsCleanerConfig",
     "create_codon_dms_substitutions_cleaner",
     "clean_codon_dms_substitutions_dataset",

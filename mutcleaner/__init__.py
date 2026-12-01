@@ -36,6 +36,7 @@ from .cleaners import (
     rbd_ace2_cleaner,
     chitosanase_dtm_cleaner,
     mgnify_ddg_cleaner,
+    dhfr_codon_cleaner,
     codon_dms_substitutions_cleaner,
     codon_human_myoglobin_cleaner,
 )
@@ -88,6 +89,7 @@ __all__ = [
     "rbd_ace2_cleaner",
     "chitosanase_dtm_cleaner",
     "mgnify_ddg_cleaner",
+    "dhfr_codon_cleaner",
     "codon_dms_substitutions_cleaner",
     "codon_human_myoglobin_cleaner",
     "download",
