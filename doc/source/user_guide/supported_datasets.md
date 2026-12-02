@@ -906,6 +906,32 @@ if __name__ == "__main__":
 See {py:class}`mutcleaner.cleaners.CTXMCleanerConfig` for details.
 
 
+## Src fitness and MoCHI scores
+
+Use the processed [GEO GSE247740](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE247740) tables from [Beltran et al.](https://doi.org/10.1126/sciadv.aea2726) and the canonical [P12931](https://www.uniprot.org/uniprotkb/P12931/entry) FASTA. Run fitness mode once per construct (`FL` or `KD`) and readout (`kinase` or `abundance`). It uses the published scaled values and averages repeat observations of the same variant. Higher kinase fitness reflects lower kinase activity in the toxicity assay. Run weights mode once per MoCHI Activity or Folding input file using its matching construct. It exports the published `mean_kcal/mol`.
+
+The KD reference covers residues 261–536. The FL reference is the canonical 536-residue sequence. Residues 1–267 are supplied by UniProt, and the published variant sequences cover residues 268–536. Exported positions are zero-based within the selected reference.
+
+```python
+from mutcleaner.cleaners import clean_src_dataset, create_src_cleaner
+
+pipeline = create_src_cleaner(
+    "GSE247740_Fitness_scores.txt.gz",
+    config={"construct": "KD", "fitness_readout": "kinase"},
+    reference_fasta="P12931.fasta",
+)
+_, dataset = clean_src_dataset(pipeline)
+dataset.save("output/Src/KD_kinase", save_type="mutcleaner")
+
+pipeline = create_src_cleaner(
+    "GSE247740_FL_weights_Folding.txt.gz",
+    config={"construct": "FL", "score_type": "weights"},
+    reference_fasta="P12931.fasta",
+)
+_, dataset = clean_src_dataset(pipeline)
+dataset.save("output/Src/FL_Folding", save_type="mutcleaner")
+```
+
 ## RBD-ACE2 Dataset
 
 ### Basic Usage
