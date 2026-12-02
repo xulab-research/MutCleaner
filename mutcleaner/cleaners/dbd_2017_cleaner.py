@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, create_pipeline, multiout_step, pipeline_step
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import convert_to_mutation_dataset_format, filter_and_clean_data, infer_mutations_from_sequences, read_dataset, subtract_labels_by_wt, validate_mutations
+from .dbd_2017_custom_cleaner import _check_reported_mutations, _prepare_table
 
 __all__ = ["DBD2017CleanerConfig", "create_dbd_2017_cleaner", "clean_dbd_2017_dataset"]
 
@@ -26,22 +27,6 @@ class DBD2017CleanerConfig(BaseCleanerConfig):
     def validate(self) -> None:
         """Validate the pipeline settings."""
         super().validate()
-
-
-@pipeline_step
-def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
-    reference_rows = table["mutations"].eq("WT")
-    reference = table.loc[reference_rows, "variant5"].item()
-    return pd.DataFrame({"name": table["reference_id"], "wt_seq": reference, "mut_seq": table["variant5"], "label": pd.to_numeric(table["meanF_pooled"], errors="coerce"), "wt_marker": table["mutations"].where(reference_rows, "variant"), "source_mutation": table["mutations"]})
-
-
-@multiout_step(main="success", failed="failed")
-def _check_reported_mutations(table: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Keep rows whose reported substitutions agree with the supplied sequence."""
-    matches = table["source_mutation"].eq(table["inferred_mutations"])
-    failures = table.loc[~matches].assign(error_message="Reported substitutions do not match variant5")
-    return table.loc[matches], failures
 
 
 def create_dbd_2017_cleaner(
