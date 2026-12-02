@@ -12,7 +12,18 @@ _REFERENCE = "GCCGATCTC"
 
 @pipeline_step
 def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
+    """Map source rows to the reference, sequence and label columns.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Source rows to standardize.
+
+    Returns
+    -------
+    pd.DataFrame
+        Standardized input rows for the remaining pipeline steps.
+    """
     sequences = table["SV"].astype("string")
     if not sequences.str.fullmatch("[ACGT]{9}", na=False).all():
         raise ValueError("DHFR SV must contain nine DNA bases")
