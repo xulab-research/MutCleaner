@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, create_pipeline, pipeline_step
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import convert_to_mutation_dataset_format, filter_and_clean_data, infer_mutations_from_sequences, read_dataset, subtract_labels_by_wt
-from ..core.sequence import ProteinSequence, load_sequences_from_fasta
+from .tev_protease_custom_cleaner import _prepare_table
 
 __all__ = ["TEVProteaseCleanerConfig", "create_tev_protease_cleaner", "clean_tev_protease_dataset"]
 
@@ -27,14 +27,6 @@ class TEVProteaseCleanerConfig(BaseCleanerConfig):
     def validate(self) -> None:
         """Validate the pipeline settings."""
         super().validate()
-
-
-@pipeline_step
-def _prepare_table(table: pd.DataFrame, reference_fasta: str | Path) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
-    (reference,) = (str(sequence) for sequence in load_sequences_from_fasta(reference_fasta, ProteinSequence).values())
-    sequences = table["Complete Sequence"]
-    return pd.DataFrame({"name": "TEV_wt_sequence", "wt_seq": reference, "mut_seq": sequences, "label": pd.to_numeric(table["Fitness Mean"], errors="coerce"), "wt_marker": sequences.eq(reference).map({True: "WT", False: "variant"})})
 
 
 def create_tev_protease_cleaner(
