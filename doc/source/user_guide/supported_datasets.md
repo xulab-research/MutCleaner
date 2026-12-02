@@ -298,6 +298,32 @@ if __name__ == "__main__":
 ### Advanced Settings
 See {py:class}`mutcleaner.cleaners.CDNAProteolysisCleanerConfig` for details.
 
+## KRAS fitness and free-energy scores
+
+Use Table S4 from Supplementary Table 5 and Table S5 from Supplementary Table 6 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). Supply the [KRAS4B](https://www.uniprot.org/uniprotkb/P01116/entry) reference, either full length or residues 2–188. Exported positions are zero-based within residues 2–188.
+
+Fitness mode retains six Table S4 binding assays and reads the K27 scores from [MaveDB](https://www.mavedb.org/) score sets `urn:mavedb:00000115-a-12`, `a-11`, and `a-10`. Save these files as `a-12_K27_block1.csv`, `a-11_K27_block2.csv`, and `a-10_K27_block3.csv` in the supplied directory. The cleaner uses the published normalized fitness, pads the truncated full-length RAF1 assay sequences with the reference suffix, and averages repeated measurements within an assay. Free-energy mode supports the eight Table S5 assays using `mean_kcal/mol`. Run the cleaner once per assay with the original assay name in `config["assay"]`. By default it selects RAF1RBD fitness or folding free energy. Each run keeps the reference ID `KRAS4B`.
+
+```python
+from mutcleaner.cleaners import clean_kras_dataset, create_kras_cleaner
+
+fitness = create_kras_cleaner(
+    "Supplementary_Table_5.xlsx",
+    config={"assay": "BindingPCA DARPin K27"},
+    reference_fasta="KRAS4B.fasta",
+    k27_directory="mavedb_scores",
+)
+ddg = create_kras_cleaner(
+    "Supplementary_Table_6.xlsx",
+    config={"score_type": "ddg", "assay": "folding"},
+    reference_fasta="KRAS4B.fasta",
+)
+_, fitness_dataset = clean_kras_dataset(fitness)
+_, ddg_dataset = clean_kras_dataset(ddg)
+fitness_dataset.save("output/KRAS/fitness_nor/BindingPCA_DARPin_K27", save_type="mutcleaner")
+ddg_dataset.save("output/KRAS/ddG/folding", save_type="mutcleaner")
+```
+
 ## ddG Dataset
 
 ### Basic Usage
