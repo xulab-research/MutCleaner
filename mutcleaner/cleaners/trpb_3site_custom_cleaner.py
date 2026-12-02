@@ -25,7 +25,18 @@ _LIBRARY_POSITIONS = {
 
 @pipeline_step
 def _read_source(dataset_path: str | Path) -> pd.DataFrame:
-    """Read the combined table or the author's per-library directory."""
+    """Read the combined table or the author's per-library directory.
+
+    Parameters
+    ----------
+    dataset_path : str or Path
+        Combined fitness CSV or extracted per-library directory.
+
+    Returns
+    -------
+    pd.DataFrame
+        Combined fitness table with a library identifier for each row.
+    """
     dataset_path = Path(dataset_path)
     if not dataset_path.is_dir():
         return read_dataset(dataset_path, file_format="csv", float_precision="round_trip")
@@ -38,7 +49,18 @@ def _read_source(dataset_path: str | Path) -> pd.DataFrame:
 
 @pipeline_step
 def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
+    """Map source rows to the reference, sequence and label columns.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Source rows to standardize.
+
+    Returns
+    -------
+    pd.DataFrame
+        Standardized input rows for the remaining pipeline steps.
+    """
     datasets = []
     for library, rows in table.groupby("lib", sort=False, dropna=False):
         positions = _LIBRARY_POSITIONS[library]
