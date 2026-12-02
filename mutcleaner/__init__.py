@@ -22,6 +22,7 @@ from .core import (
 from .cleaners import (
     basic_cleaners,
     rbd_antibody_cleaner,
+    crx_cleaner,
     cdna_proteolysis_cleaner,
     human_domainome_sup2_cleaner,
     human_domainome_sup4_cleaner,
@@ -74,6 +75,7 @@ __all__ = [
     "create_pipeline",
     "basic_cleaners",
     "rbd_antibody_cleaner",
+    "crx_cleaner",
     "cdna_proteolysis_cleaner",
     "human_domainome_sup2_cleaner",
     "human_domainome_sup4_cleaner",

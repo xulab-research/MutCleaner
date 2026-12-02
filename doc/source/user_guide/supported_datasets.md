@@ -115,6 +115,18 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.HumanDomainomeSup4CleanerConfig` for details.
 
+## CRX activity scores
+
+Use the original Supplemental Table S3 workbook from [Shepherdson et al.](https://doi.org/10.1101/gr.279415.124) and the canonical [O43186](https://www.uniprot.org/uniprotkb/O43186/entry) FASTA. The cleaner reads the workbook's second row as its column header. Labels are the published `normalized_activity_score_mean`, where 1 is wild-type activity. Exported positions are zero-based.
+
+```python
+from mutcleaner.cleaners import clean_crx_dataset, create_crx_cleaner
+
+pipeline = create_crx_cleaner("Supplemental_Table_S3.xlsx", reference_fasta="O43186.fasta")
+_, dataset = clean_crx_dataset(pipeline)
+dataset.save("output/CRX", save_type="mutcleaner")
+```
+
 ## ProteinGym DMS Substitutions Dataset
 
 ### Basic Usage
