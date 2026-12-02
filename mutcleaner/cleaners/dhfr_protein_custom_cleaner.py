@@ -1,0 +1,25 @@
+"""Dataset-specific cleaning steps."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from ..core.codon import CodonTable
+from ..core.pipeline import pipeline_step
+
+_REFERENCE = "ADL"
+
+
+@pipeline_step
+def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
+    """Map source rows to the reference, sequence and label columns."""
+    sequences = table["SV"].astype("string")
+    if not sequences.str.fullmatch("[ACGT]{9}", na=False).all():
+        raise ValueError("DHFR SV must contain nine DNA bases")
+    codon_map = CodonTable.get_standard_table().codon_map
+    amino_acids = sequences.str[:3].map(codon_map) + sequences.str[3:6].map(codon_map) + sequences.str[6:].map(codon_map)
+    valid = ~amino_acids.str.contains("*", regex=False)
+    labels = pd.to_numeric(table["m"], errors="coerce")
+    valid &= amino_acids.ne(_REFERENCE) & labels.between(-float("inf"), float("inf"), inclusive="neither")
+    means = labels.loc[valid].groupby(amino_acids.loc[valid], sort=False).mean()
+    return pd.DataFrame({"name": "folA", "wt_seq": _REFERENCE, "mut_seq": means.index, "label": means.to_numpy()})

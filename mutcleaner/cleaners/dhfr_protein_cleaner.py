@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, create_pipeline, pipeline_step
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import convert_to_mutation_dataset_format, filter_and_clean_data, infer_mutations_from_sequences, read_dataset
-from ..core.codon import CodonTable
+from .dhfr_protein_custom_cleaner import _prepare_table
 
 __all__ = ["DHFRProteinCleanerConfig", "create_dhfr_protein_cleaner", "clean_dhfr_protein_dataset"]
 
@@ -27,24 +27,6 @@ class DHFRProteinCleanerConfig(BaseCleanerConfig):
     def validate(self) -> None:
         """Validate the pipeline settings."""
         super().validate()
-
-
-_REFERENCE = "ADL"
-
-
-@pipeline_step
-def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
-    sequences = table["SV"].astype("string")
-    if not sequences.str.fullmatch("[ACGT]{9}", na=False).all():
-        raise ValueError("DHFR SV must contain nine DNA bases")
-    codon_map = CodonTable.get_standard_table().codon_map
-    amino_acids = sequences.str[:3].map(codon_map) + sequences.str[3:6].map(codon_map) + sequences.str[6:].map(codon_map)
-    valid = ~amino_acids.str.contains("*", regex=False)
-    labels = pd.to_numeric(table["m"], errors="coerce")
-    valid &= amino_acids.ne(_REFERENCE) & labels.between(-float("inf"), float("inf"), inclusive="neither")
-    means = labels.loc[valid].groupby(amino_acids.loc[valid], sort=False).mean()
-    return pd.DataFrame({"name": "folA", "wt_seq": _REFERENCE, "mut_seq": means.index, "label": means.to_numpy()})
 
 
 def create_dhfr_protein_cleaner(
