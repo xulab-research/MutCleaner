@@ -11,7 +11,20 @@ _REFERENCE = "MANVEKMSVAVTPQQAAVMREAVEAGEYATASEIVREAVRDWLAKRELRHDDIRRLRQLWDEGKAS
 
 @pipeline_step
 def _prepare_table(table: pd.DataFrame, label_column: str) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
+    """Map source rows to the reference, sequence and label columns.
+
+    Parameters
+    ----------
+    table : pd.DataFrame
+        Source rows to standardize.
+    label_column : str
+        Name of the source fitness measurement to use as the label.
+
+    Returns
+    -------
+    pd.DataFrame
+        Standardized input rows for the remaining pipeline steps.
+    """
     reference = _REFERENCE
     positions = (60, 63, 79)
     variants = table["Variant"].astype("string")
