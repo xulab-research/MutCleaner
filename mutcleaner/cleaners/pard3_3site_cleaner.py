@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any
 
 from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, create_pipeline, pipeline_step
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import convert_to_mutation_dataset_format, filter_and_clean_data, infer_mutations_from_sequences, read_dataset, subtract_labels_by_wt
+from .pard3_3site_custom_cleaner import _prepare_table
 
 __all__ = ["ParD3ThreeSiteCleanerConfig", "create_pard3_3site_cleaner", "clean_pard3_3site_dataset"]
 
@@ -29,24 +30,6 @@ class ParD3ThreeSiteCleanerConfig(BaseCleanerConfig):
         super().validate()
         if self.label_column not in {"W_ParE3", "W_ParE2"}:
             raise ValueError("label_column must be W_ParE3 or W_ParE2")
-
-
-_REFERENCE = "MANVEKMSVAVTPQQAAVMREAVEAGEYATASEIVREAVRDWLAKRELRHDDIRRLRQLWDEGKASGRPEPVDFDALRKEARQKLTEVPPNGR"
-
-
-@pipeline_step
-def _prepare_table(table: pd.DataFrame, label_column: str) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns."""
-    reference = _REFERENCE
-    positions = (60, 63, 79)
-    variants = table["Variant"].astype("string")
-    if not variants.str.len().eq(len(positions)).fillna(False).all():
-        raise ValueError("Unexpected length in Variant")
-    sequences = variants.str[0].radd(reference[: positions[0]])
-    for index, (left, right) in enumerate(zip(positions, positions[1:]), start=1):
-        sequences = sequences + reference[left + 1 : right] + variants.str[index]
-    sequences = sequences + reference[positions[-1] + 1 :]
-    return pd.DataFrame({"name": "ParD3", "wt_seq": reference, "mut_seq": sequences, "label": pd.to_numeric(table[label_column], errors="coerce"), "wt_marker": sequences.eq(reference).map({True: "WT", False: "variant"})})
 
 
 def create_pard3_3site_cleaner(
