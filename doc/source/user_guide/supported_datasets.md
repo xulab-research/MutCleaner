@@ -651,6 +651,18 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.AntitoxinParD3CleanerConfig` for details.
 
+## ParD3 three-site GEO fitness against ParE2
+
+Use the `GSE153897_Variant_fitness.csv.gz` release from [GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897), published with [Lite et al.](https://doi.org/10.7554/eLife.60924). The cleaner exports `W_ParE2` minus the wild-type ParE2 measurement. ParE3 measurements are omitted from this cleaner. See the Antitoxin ParD3 Epistasis Dataset above for the existing CoVES ParE3 assay.
+
+```python
+from mutcleaner.cleaners import clean_pard3_3site_dataset, create_pard3_3site_cleaner
+
+pipeline = create_pard3_3site_cleaner("GSE153897_Variant_fitness.csv.gz")
+pipeline, dataset = clean_pard3_3site_dataset(pipeline)
+dataset.save("cleaned_dataset/pard3_3site", save_type="mutcleaner")
+```
+
 ## TrpB Epistasis Dataset
 
 ### Basic Usage
