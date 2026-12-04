@@ -1,4 +1,4 @@
-"""Clean the ParD3 three-site GEO fitness table from Lite et al."""
+"""Clean the ParD3 three-site GEO fitness measurements for ParE2 from Lite et al."""
 
 from __future__ import annotations
 
@@ -33,20 +33,17 @@ class ParD3ThreeSiteCleanerConfig(BaseCleanerConfig):
 
     pipeline_name: str = "ParD3-3site"
     num_workers: int = 1
-    label_column: str = "W_ParE3"
 
     def validate(self) -> None:
         """Validate the pipeline settings."""
         super().validate()
-        if self.label_column not in {"W_ParE3", "W_ParE2"}:
-            raise ValueError("label_column must be W_ParE3 or W_ParE2")
 
 
 def create_pard3_3site_cleaner(
     dataset_or_path: pd.DataFrame | str | Path,
     config: ParD3ThreeSiteCleanerConfig | dict[str, Any] | str | Path | None = None,
 ) -> Pipeline:
-    """Create a pipeline for the ParD3 three-site GEO fitness table from Lite et al.
+    """Create a pipeline for the ParD3 three-site ParE2 fitness measurements from Lite et al.
 
     Parameters
     ----------
@@ -71,7 +68,7 @@ def create_pard3_3site_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(_prepare_table, label_column=config.label_column)
+    pipeline.delayed_then(_prepare_table)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},

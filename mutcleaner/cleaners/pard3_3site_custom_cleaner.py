@@ -10,15 +10,13 @@ _REFERENCE = "MANVEKMSVAVTPQQAAVMREAVEAGEYATASEIVREAVRDWLAKRELRHDDIRRLRQLWDEGKAS
 
 
 @pipeline_step
-def _prepare_table(table: pd.DataFrame, label_column: str) -> pd.DataFrame:
+def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
     """Map source rows to the reference, sequence and label columns.
 
     Parameters
     ----------
     table : pd.DataFrame
         Source rows to standardize.
-    label_column : str
-        Name of the source fitness measurement to use as the label.
 
     Returns
     -------
@@ -34,4 +32,4 @@ def _prepare_table(table: pd.DataFrame, label_column: str) -> pd.DataFrame:
     for index, (left, right) in enumerate(zip(positions, positions[1:]), start=1):
         sequences = sequences + reference[left + 1 : right] + variants.str[index]
     sequences = sequences + reference[positions[-1] + 1 :]
-    return pd.DataFrame({"name": "ParD3", "wt_seq": reference, "mut_seq": sequences, "label": pd.to_numeric(table[label_column], errors="coerce"), "wt_marker": sequences.eq(reference).map({True: "WT", False: "variant"})})
+    return pd.DataFrame({"name": "ParD3", "wt_seq": reference, "mut_seq": sequences, "label": pd.to_numeric(table["W_ParE2"], errors="coerce"), "wt_marker": sequences.eq(reference).map({True: "WT", False: "variant"})})
