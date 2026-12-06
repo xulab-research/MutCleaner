@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -108,4 +109,20 @@ def clean_crx_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1101/gr.279415.124",
+            "source_url": "https://doi.org/10.1101/gr.279415.124",
+            "source_data_url": "https://doi.org/10.1101/gr.279415.124",
+            "source_table": "Supplemental Table S3",
+            "source_column": "normalized_activity_score_mean",
+            "measured_property": "Transcriptional Activity",
+            "measurement_type": "Mean activity score normalized to wild type",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "Reporter-based mutational scanning",
+        },
+    )
+    return pipeline, dataset
