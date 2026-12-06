@@ -8,7 +8,7 @@ from ..core.pipeline import multiout_step, pipeline_step
 
 
 @pipeline_step
-def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
+def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
     """Map source rows to the reference, sequence and label columns.
 
     Parameters
@@ -27,7 +27,7 @@ def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
 
 
 @multiout_step(main="success", failed="failed")
-def _check_reported_mutations(table: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+def check_reported_mutations(table: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Keep rows whose reported substitutions agree with the supplied sequence.
 
     Parameters

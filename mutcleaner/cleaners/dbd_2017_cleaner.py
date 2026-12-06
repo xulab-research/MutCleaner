@@ -20,7 +20,7 @@ from .basic_cleaners import (
     subtract_labels_by_wt,
     validate_mutations,
 )
-from .dbd_2017_custom_cleaner import _check_reported_mutations, _prepare_table
+from .dbd_2017_custom_cleaner import check_reported_mutations, prepare_table
 
 __all__ = [
     "DBD2017CleanerConfig",
@@ -72,7 +72,7 @@ def create_dbd_2017_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(_prepare_table)
+    pipeline.delayed_then(prepare_table)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
@@ -97,7 +97,7 @@ def create_dbd_2017_cleaner(
         sequence_type="protein",
         num_workers=config.num_workers,
     )
-    pipeline.delayed_then(_check_reported_mutations)
+    pipeline.delayed_then(check_reported_mutations)
     pipeline.delayed_then(
         convert_to_mutation_dataset_format,
         name_column="name",
