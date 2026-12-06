@@ -26,7 +26,7 @@ _AMINO_ACIDS = dict(zip("Ala Cys Asp Glu Phe Gly His Ile Lys Leu Met Asn Pro Gln
 _SUBSTITUTION = re.compile(r"([A-Z][a-z]{2})([0-9]+)([A-Z][a-z]{2}|=)")
 
 
-def _read_reference(reference_fasta: str | Path) -> str:
+def read_reference(reference_fasta: str | Path) -> str:
     """Read the KRAS4B fragment corresponding to residues 2 through 188."""
     (reference,) = load_sequences_from_fasta(reference_fasta, ProteinSequence).values()
     if len(reference) == 188 and str(reference).startswith("M"):
@@ -36,7 +36,7 @@ def _read_reference(reference_fasta: str | Path) -> str:
     return str(reference)
 
 
-def _sequence_from_hgvs(annotation: str, reference: str) -> str:
+def sequence_from_hgvs(annotation: str, reference: str) -> str:
     """Resolve one MAVEdb protein annotation against KRAS4B."""
     if annotation in {"p.=", "="}:
         return reference
@@ -64,12 +64,12 @@ def prepare_kras_fitness(
     k27_directory: str | Path | None,
 ) -> pd.DataFrame:
     """Prepare one published Table S4 binding assay or the three MAVEdb K27 blocks."""
-    reference = _read_reference(reference_fasta)
+    reference = read_reference(reference_fasta)
     if assay == "BindingPCA DARPin K27":
         k27 = pd.concat([pd.read_csv(Path(k27_directory) / filename, usecols=["hgvs_pro", "score"]) for filename in _K27_BLOCKS], ignore_index=True)
         rows = pd.DataFrame(
             {
-                "aa_seq": k27["hgvs_pro"].map(lambda annotation: _sequence_from_hgvs(annotation, reference)),
+                "aa_seq": k27["hgvs_pro"].map(lambda annotation: sequence_from_hgvs(annotation, reference)),
                 "nor_fitness": k27["score"],
             },
         )
@@ -91,7 +91,7 @@ def prepare_kras_fitness(
 @pipeline_step
 def prepare_kras_ddg(table: pd.DataFrame, reference_fasta: str | Path, assay: str) -> pd.DataFrame:
     """Build substitutions for all finite single-variant Table S5 scores."""
-    reference = _read_reference(reference_fasta)
+    reference = read_reference(reference_fasta)
     table = table.loc[table["assay"].eq(assay)]
     if table.empty:
         raise ValueError(f"Unsupported KRAS free-energy assay: {assay!r}")
