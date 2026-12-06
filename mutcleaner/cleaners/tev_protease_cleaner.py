@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -119,4 +120,20 @@ def clean_tev_protease_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDa
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1101/2024.03.26.586797",
+            "source_url": "https://doi.org/10.1101/2024.03.26.586797",
+            "source_data_url": "https://doi.org/10.5281/zenodo.10779337",
+            "source_table": "flighted_fitnesses.csv",
+            "source_column": "Fitness Mean",
+            "measured_property": "Activity",
+            "measurement_type": "Inferred fitness mean minus the measured wild-type value",
+            "label_unit": "arbitrary units",
+            "label_direction": "higher_is_more",
+            "assay": "DHARMA protease activity assay",
+        },
+    )
+    return pipeline, dataset
