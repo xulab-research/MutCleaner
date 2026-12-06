@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -115,4 +116,20 @@ def clean_pard3_3site_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDat
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.7554/eLife.60924",
+            "source_url": "https://doi.org/10.7554/eLife.60924",
+            "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897",
+            "source_table": "GSE153897_Variant_fitness.csv.gz",
+            "source_column": "W_ParE2",
+            "measured_property": "Organismal Fitness",
+            "measurement_type": "ParE2 fitness minus the measured wild-type score",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "ParE2 neutralization by pooled growth selection",
+        },
+    )
+    return pipeline, dataset
