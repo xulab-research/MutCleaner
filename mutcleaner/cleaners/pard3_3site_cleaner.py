@@ -19,7 +19,7 @@ from .basic_cleaners import (
     read_dataset,
     subtract_labels_by_wt,
 )
-from .pard3_3site_custom_cleaner import _prepare_table
+from .pard3_3site_custom_cleaner import prepare_table
 
 __all__ = [
     "ParD3ThreeSiteCleanerConfig",
@@ -69,7 +69,7 @@ def create_pard3_3site_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(_prepare_table)
+    pipeline.delayed_then(prepare_table)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
