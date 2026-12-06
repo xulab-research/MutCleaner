@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -67,6 +68,8 @@ def create_dbd_2017_cleaner(
 
     pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
     if isinstance(dataset_or_path, (str, Path)):
+        pipeline.artifacts["dataset_metadata"] = {"source_table": Path(dataset_or_path).name}
+    if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
     pipeline.delayed_then(_prepare_table)
@@ -123,4 +126,21 @@ def clean_dbd_2017_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDatase
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1038/nature23902",
+            "source_url": "https://doi.org/10.1038/nature23902",
+            "source_data_url": "https://github.com/JoeThorntonLab/nature-2017_RH-scanning",
+            "source_table": "Prepared shared AncSR1+11P ERE or SRE table",
+            "source_column": "meanF_pooled",
+            "measured_property": "Reporter Activity",
+            "measurement_type": "Pooled log fluorescence minus the measured wild-type value",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "AncSR1+11P yeast fluorescent reporter assay",
+        },
+    )
+    dataset.metadata.update(pipeline.artifacts.get("dataset_metadata", {}))
+    return pipeline, dataset
