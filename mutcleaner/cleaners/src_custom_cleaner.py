@@ -6,7 +6,7 @@ import pandas as pd
 
 from pathlib import Path
 
-from ..core.pipeline import pipeline_step
+from ..core.pipeline import multiout_step, pipeline_step
 from ..core.sequence import ProteinSequence, load_sequences_from_fasta
 
 __all__ = ["prepare_src_scores", "average_src_fitness"]
@@ -17,8 +17,8 @@ SRC_REFERENCE_IDS = {
 }
 
 
-@pipeline_step
-def prepare_src_scores(table: pd.DataFrame, reference_fasta: str | Path, construct: str, label_column: str, score_type: str) -> pd.DataFrame:
+@multiout_step(main="prepared", trait_metadata="trait_metadata")
+def prepare_src_scores(table: pd.DataFrame, reference_fasta: str | Path, construct: str, label_column: str, score_type: str) -> tuple[pd.DataFrame, dict[str, str]]:
     """Select a score column and pair its annotations with the matching reference.
 
     Fitness uses UniProt numbering and MoCHI uses numbering relative to residue
@@ -46,7 +46,7 @@ def prepare_src_scores(table: pd.DataFrame, reference_fasta: str | Path, constru
             parts.append(f"{token[0]}{index}{token[-1]}")
         return ",".join(parts)
 
-    return pd.DataFrame(
+    prepared = pd.DataFrame(
         {
             "name": SRC_REFERENCE_IDS[construct],
             "wt_seq": ref_seq,
@@ -54,6 +54,18 @@ def prepare_src_scores(table: pd.DataFrame, reference_fasta: str | Path, constru
             "label": labels.loc[valid],
         },
     )
+    metadata = {}
+    if score_type == "weights" and "trait_name" in table:
+        traits = table["trait_name"].dropna().unique()
+        if len(traits) == 1 and traits[0] in {"Activity", "Folding"}:
+            trait = traits[0]
+            metadata = {
+                "source_table": f"GSE247740_{construct}_weights_{trait}.txt.gz",
+                "measured_property": "Stability" if trait == "Folding" else "Activity",
+                "assay": f"{construct} MoCHI {trait}",
+                "label_direction": "lower_is_more",
+            }
+    return prepared, metadata
 
 
 @pipeline_step

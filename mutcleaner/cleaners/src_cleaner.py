@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -81,6 +82,26 @@ def create_src_cleaner(
         pipeline.delayed_then(read_dataset, file_format="tsv")
 
     label_column = f"{config.construct}_{config.fitness_readout}_fitness_scaled" if config.score_type == "fitness" else "mean_kcal/mol"
+    if config.score_type == "fitness":
+        kinase = config.fitness_readout == "kinase"
+        pipeline.artifacts["dataset_metadata"] = {
+            "source_table": "GSE247740_Fitness_scores.txt.gz",
+            "source_column": label_column,
+            "measured_property": "Activity" if kinase else "Expression",
+            "measurement_type": "Published block-scaled DiMSum fitness, averaged for repeated variants",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_less" if kinase else "higher_is_more",
+            "assay": f"{config.construct} " + ("kinase toxicity" if kinase else "protein abundance"),
+        }
+    else:
+        pipeline.artifacts["dataset_metadata"] = {
+            "source_table": "GSE247740 MoCHI weights",
+            "source_column": label_column,
+            "measured_property": "Free Energy",
+            "measurement_type": "MoCHI mean additive free-energy change relative to wild type",
+            "label_unit": "kcal/mol",
+            "assay": f"{config.construct} MoCHI",
+        }
     pipeline.delayed_then(
         prepare_src_scores,
         reference_fasta=reference_fasta,
@@ -133,4 +154,15 @@ def clean_src_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1126/sciadv.aea2726",
+            "source_url": "https://doi.org/10.1126/sciadv.aea2726",
+            "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE247740",
+        },
+    )
+    dataset.metadata.update(pipeline.artifacts.get("dataset_metadata", {}))
+    dataset.metadata.update(pipeline.artifacts.get("prepare_src_scores.trait_metadata", {}))
+    return pipeline, dataset
