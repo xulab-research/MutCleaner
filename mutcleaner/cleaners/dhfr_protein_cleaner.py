@@ -18,7 +18,7 @@ from .basic_cleaners import (
     infer_mutations_from_sequences,
     read_dataset,
 )
-from .dhfr_protein_custom_cleaner import _prepare_table
+from .dhfr_protein_custom_cleaner import prepare_table
 
 __all__ = [
     "DHFRProteinCleanerConfig",
@@ -68,7 +68,7 @@ def create_dhfr_protein_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(_prepare_table)
+    pipeline.delayed_then(prepare_table)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
