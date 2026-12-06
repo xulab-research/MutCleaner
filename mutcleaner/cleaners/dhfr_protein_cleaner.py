@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -105,4 +106,20 @@ def clean_dhfr_protein_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDa
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1126/science.adh3860",
+            "source_url": "https://doi.org/10.1126/science.adh3860",
+            "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
+            "source_table": "fitness_data_wt.csv",
+            "source_column": "m",
+            "measured_property": "Organismal Fitness",
+            "measurement_type": "Mean published log fitness relative to wild type across synonymous genotypes",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "Pooled growth selection under trimethoprim",
+        },
+    )
+    return pipeline, dataset
