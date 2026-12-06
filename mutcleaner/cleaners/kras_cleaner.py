@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -76,6 +77,35 @@ def create_kras_cleaner(
 
     assay = config.assay or ("BindingPCA RAF1RBD" if config.score_type == "fitness" else "folding")
     pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
+    metadata = {"assay": assay}
+    if config.score_type == "ddg":
+        metadata.update(
+            source_data_url="https://doi.org/10.1038/s41586-023-06954-0",
+            source_table="Table S5",
+            source_column="mean_kcal/mol",
+            measured_property="Stability" if assay == "folding" else "Binding Affinity",
+            measurement_type="MoCHI-inferred free-energy change (delta-delta G)",
+            label_unit="kcal/mol",
+            label_direction="lower_is_more",
+        )
+    else:
+        metadata.update(
+            source_data_url="https://doi.org/10.1038/s41586-023-06954-0",
+            source_table="Table S4",
+            source_column="nor_fitness",
+            measured_property="Organismal Fitness",
+            measurement_type="Published normalized binding fitness, averaged for repeated variants",
+            label_unit="dimensionless",
+            label_direction="higher_is_more",
+        )
+        if assay == "BindingPCA DARPin K27":
+            metadata.update(
+                source_data_url="https://www.mavedb.org/experiment-sets/urn:mavedb:00000115",
+                source_table="MaveDB K27 block score tables",
+                source_column="score",
+                source_score_set_urns=["urn:mavedb:00000115-a-12", "urn:mavedb:00000115-a-11", "urn:mavedb:00000115-a-10"],
+            )
+    pipeline.artifacts["dataset_metadata"] = metadata
     if isinstance(dataset_or_path, (str, Path)):
         sheet = "TableS4" if config.score_type == "fitness" else "TableS5"
         pipeline.delayed_then(read_dataset, file_format="xlsx", sheet_name=sheet)
@@ -126,4 +156,13 @@ def clean_kras_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1038/s41586-023-06954-0",
+            "source_url": "https://doi.org/10.1038/s41586-023-06954-0",
+        },
+    )
+    dataset.metadata.update(pipeline.artifacts.get("dataset_metadata", {}))
+    return pipeline, dataset
