@@ -11,7 +11,7 @@ from ..core.sequence import ProteinSequence, load_sequences_from_fasta
 
 
 @pipeline_step
-def _prepare_table(table: pd.DataFrame, reference_fasta: str | Path) -> pd.DataFrame:
+def prepare_table(table: pd.DataFrame, reference_fasta: str | Path) -> pd.DataFrame:
     """Map source rows to the reference, sequence and label columns.
 
     Parameters
