@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -114,4 +115,20 @@ def clean_trpb_3site_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationData
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1073/pnas.2400439121",
+            "source_url": "https://doi.org/10.1073/pnas.2400439121",
+            "source_data_url": "https://doi.org/10.22002/h5rah-5z170",
+            "source_table": "*_simplified_AA_data.csv",
+            "source_column": "fitness",
+            "measured_property": "Organismal Fitness",
+            "measurement_type": "Normalized growth fitness minus the library-specific parent value",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "Pooled-culture enrichment",
+        },
+    )
+    return pipeline, dataset
