@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -109,4 +110,20 @@ def clean_phoq_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
     """
     pipeline.execute()
     mutations, references = pipeline.data
-    return pipeline, MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1038/s43588-021-00168-y",
+            "source_url": "https://doi.org/10.1038/s43588-021-00168-y",
+            "source_data_url": "https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx",
+            "source_table": "PhoQ.xlsx",
+            "source_column": "Fitness",
+            "measured_property": "Reporter Activity",
+            "measurement_type": "Published enrichment fitness divided by the measured wild-type value",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "FACS enrichment in the wild-type activity gate",
+        },
+    )
+    return pipeline, dataset
