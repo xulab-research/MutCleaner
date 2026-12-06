@@ -18,7 +18,7 @@ from .basic_cleaners import (
     infer_mutations_from_sequences,
     subtract_labels_by_wt,
 )
-from .trpb_3site_custom_cleaner import _prepare_table, _read_source
+from .trpb_3site_custom_cleaner import prepare_table, read_source
 
 __all__ = [
     "TrpB3SiteCleanerConfig",
@@ -66,9 +66,9 @@ def create_trpb_3site_cleaner(
 
     pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
     if isinstance(dataset_or_path, (str, Path)):
-        pipeline.delayed_then(_read_source)
+        pipeline.delayed_then(read_source)
 
-    pipeline.delayed_then(_prepare_table)
+    pipeline.delayed_then(prepare_table)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},

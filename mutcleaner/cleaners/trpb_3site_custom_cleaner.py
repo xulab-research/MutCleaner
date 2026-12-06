@@ -24,7 +24,7 @@ _LIBRARY_POSITIONS = {
 
 
 @pipeline_step
-def _read_source(dataset_path: str | Path) -> pd.DataFrame:
+def read_source(dataset_path: str | Path) -> pd.DataFrame:
     """Read the combined table or the author's per-library directory.
 
     Parameters
@@ -48,7 +48,7 @@ def _read_source(dataset_path: str | Path) -> pd.DataFrame:
 
 
 @pipeline_step
-def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
+def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
     """Map source rows to the reference, sequence and label columns.
 
     Parameters
