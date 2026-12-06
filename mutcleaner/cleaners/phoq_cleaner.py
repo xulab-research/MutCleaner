@@ -18,7 +18,7 @@ from .basic_cleaners import (
     infer_mutations_from_sequences,
     read_dataset,
 )
-from .phoq_custom_cleaner import _prepare_table
+from .phoq_custom_cleaner import prepare_table
 
 __all__ = [
     "PhoQCleanerConfig",
@@ -72,7 +72,7 @@ def create_phoq_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="xlsx")
 
-    pipeline.delayed_then(_prepare_table, reference_fasta=reference_fasta)
+    pipeline.delayed_then(prepare_table, reference_fasta=reference_fasta)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
