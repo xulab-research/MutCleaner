@@ -11,7 +11,7 @@ _REFERENCE = "GCCGATCTC"
 
 
 @pipeline_step
-def _prepare_table(table: pd.DataFrame) -> pd.DataFrame:
+def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
     """Map source rows to the reference, sequence and label columns.
 
     Parameters
