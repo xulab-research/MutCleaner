@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
-from .rbd_custom_cleaner import (
+from .rbd_custom_cleaners import (
     add_reference_sequences_by_target,
     mark_wild_type_in_mut_info,
     standardize_rbd_target_names,

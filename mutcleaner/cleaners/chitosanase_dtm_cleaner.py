@@ -18,7 +18,7 @@ from .basic_cleaners import (
     filter_and_clean_data,
     subtract_labels_by_wt,
 )
-from .chitosanase_dtm_custom_cleaner import parse_chitosanase_raw_file
+from .chitosanase_dtm_custom_cleaners import parse_chitosanase_raw_file
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 

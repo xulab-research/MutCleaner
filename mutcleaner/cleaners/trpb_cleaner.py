@@ -23,7 +23,7 @@ from .basic_cleaners import (
     subtract_labels_by_wt,
     validate_mutations
 )
-from .trpb_custom_cleaner import standardize_trpb_mutation_dataset
+from .trpb_custom_cleaners import standardize_trpb_mutation_dataset
 
 if TYPE_CHECKING:
     from typing import Any, Callable, Dict, List, Optional, Tuple, Union

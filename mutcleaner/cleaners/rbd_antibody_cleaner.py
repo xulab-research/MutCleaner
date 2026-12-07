@@ -21,7 +21,7 @@ from .basic_cleaners import (
     subtract_labels_by_wt,
     validate_mutations,
 )
-from .rbd_custom_cleaner import (
+from .rbd_custom_cleaners import (
     add_reference_sequences_by_target,
     mark_wild_type_in_mut_info,
     standardize_rbd_target_names,

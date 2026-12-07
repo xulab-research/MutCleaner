@@ -1,4 +1,4 @@
-# cleaners/chitosanase_dtm_custom_cleaner.py
+# cleaners/chitosanase_dtm_custom_cleaners.py
 from __future__ import annotations
 
 import io

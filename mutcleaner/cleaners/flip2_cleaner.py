@@ -21,7 +21,7 @@ from .basic_cleaners import (
     subtract_labels_by_wt,
 
 )
-from .flip2_custom_cleaner import read_flip2_data
+from .flip2_custom_cleaners import read_flip2_data
 
 __all__ = ["FLIP2CleanerConfig", "create_flip2_cleaner", "clean_flip2_dataset"]
 
