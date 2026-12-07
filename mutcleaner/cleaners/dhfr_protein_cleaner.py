@@ -115,6 +115,8 @@ def clean_dhfr_protein_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDa
             "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
             "source_table": "fitness_data_wt.csv",
             "source_column": "m",
+            "reference_scope": "Mutagenized segment of chromosomal folA",
+            "source_residue_range": [26, 28],
             "measured_property": "Organismal Fitness",
             "measurement_type": "Mean published log fitness relative to wild type across synonymous genotypes",
             "label_unit": "dimensionless",
