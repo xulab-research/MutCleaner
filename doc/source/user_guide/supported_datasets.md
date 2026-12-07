@@ -721,6 +721,18 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.TrpBCleanerConfig` for details.
 
+## TrpB three-site libraries
+
+[Johnston et al.](https://doi.org/10.1073/pnas.2400439121) published the nine libraries in [CaltechDATA](https://doi.org/10.22002/h5rah-5z170). Pass the extracted `figure_data/3-site_merged_replicates` directory or a CSV with `lib`, `AAs`, and `fitness` columns. The cleaner uses the 397-residue Tm9D8* growth-assay construct from Supplementary Table S3, including its C-terminal tag, excludes stop variants, and subtracts the measured parent fitness separately for each library.
+
+```python
+from mutcleaner.cleaners import clean_trpb_3site_dataset, create_trpb_3site_cleaner
+
+pipeline = create_trpb_3site_cleaner("figure_data/3-site_merged_replicates")
+pipeline, dataset = clean_trpb_3site_dataset(pipeline)
+dataset.save("cleaned_dataset/trpb_3site", save_type="mutcleaner")
+```
+
 ## Protein Human Myoglobin Epistasis Dataset
 
 ### Basic Usage
