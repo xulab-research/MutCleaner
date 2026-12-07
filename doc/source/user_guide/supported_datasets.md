@@ -115,18 +115,6 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.HumanDomainomeSup4CleanerConfig` for details.
 
-## CRX activity scores
-
-Use the original Supplemental Table S3 workbook from [Shepherdson et al.](https://doi.org/10.1101/gr.279415.124) and the canonical [O43186](https://www.uniprot.org/uniprotkb/O43186/entry) FASTA. The cleaner reads the workbook's second row as its column header. Labels are the published `normalized_activity_score_mean`, where 1 is wild-type activity. Exported positions are zero-based.
-
-```python
-from mutcleaner.cleaners import clean_crx_dataset, create_crx_cleaner
-
-pipeline = create_crx_cleaner("Supplemental_Table_S3.xlsx", reference_fasta="O43186.fasta")
-_, dataset = clean_crx_dataset(pipeline)
-dataset.save("output/CRX", save_type="mutcleaner")
-```
-
 ## ProteinGym DMS Substitutions Dataset
 
 ### Basic Usage
@@ -1467,3 +1455,54 @@ if __name__ == "__main__":
     multiprocessing.freeze_support()
     main()
 ```
+
+## CRX Dataset
+
+### Basic Usage
+
+Place `Supplemental_Table_S3.xlsx` from [Shepherdson et al.](https://doi.org/10.1101/gr.279415.124) in `raw_dataset/CRX_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner reads the second row (`header=1`) as column headers, uses the canonical 299-residue human CRX wild-type sequence (UniProt `O43186`), retains `normalized_activity_score_mean` (wild type = 1) as the label, and exports zero-based mutation coordinates.
+
+```python
+import multiprocessing
+from pathlib import Path
+
+import mutcleaner
+
+
+def main():
+    # File settings
+    dataset_filepath = Path("raw_dataset/CRX_Dataset/Supplemental_Table_S3.xlsx")
+    artifact_dir = Path("logs/CRX_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    crx_cleaning_pipeline = mutcleaner.cleaners.create_crx_cleaner(dataset_filepath, config=None)
+    crx_cleaning_pipeline, crx_dataset = mutcleaner.cleaners.clean_crx_dataset(crx_cleaning_pipeline)
+
+    # Save data
+    crx_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1101/gr.279415.124",
+        "source_url": "https://doi.org/10.1101/gr.279415.124",
+        "measured_property": "Activity",
+        "measurement_type": "Mean activity score normalized to wild type",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "Fluorescent transcriptional reporter assay with FACS and barcode sequencing"
+    })
+    crx_dataset.save("cleaned_dataset/cleaned_CRX_Dataset", save_type="mutcleaner")
+    crx_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in crx_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    main()
+```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.CRXCleanerConfig` for details.
