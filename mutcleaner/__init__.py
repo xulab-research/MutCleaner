@@ -37,8 +37,12 @@ from .cleaners import (
     rbd_ace2_cleaner,
     chitosanase_dtm_cleaner,
     mgnify_ddg_cleaner,
+    codon_cdna_proteolysis_cleaner,
     codon_dms_substitutions_cleaner,
     codon_human_myoglobin_cleaner,
+    flip2_cleaner,
+    hydro_cleaner,
+    rho_max_cleaner
 )
 
 from .utils import (
@@ -90,8 +94,12 @@ __all__ = [
     "rbd_ace2_cleaner",
     "chitosanase_dtm_cleaner",
     "mgnify_ddg_cleaner",
+    "codon_cdna_proteolysis_cleaner",
     "codon_dms_substitutions_cleaner",
     "codon_human_myoglobin_cleaner",
+    "flip2_cleaner",
+    "hydro_cleaner",
+    "rho_max_cleaner",
     "download",
     "download_protein_cdna_proteolysis_source_file",
     "download_proteingym_source_file",
