@@ -46,6 +46,11 @@ from .antitoxin_pard3_cleaner import (
     clean_antitoxin_pard3_dataset,
     create_antitoxin_pard3_cleaner,
 )
+from .pard3_3site_cleaner import (
+    ParD3ThreeSiteCleanerConfig,
+    clean_pard3_3site_dataset,
+    create_pard3_3site_cleaner,
+)
 from .trpb_cleaner import (
     TrpBCleanerConfig,
     clean_trpb_dataset,
@@ -144,6 +149,9 @@ __all__ = [
     "AntitoxinParD3CleanerConfig",
     "create_antitoxin_pard3_cleaner",
     "clean_antitoxin_pard3_dataset",
+    "ParD3ThreeSiteCleanerConfig",
+    "clean_pard3_3site_dataset",
+    "create_pard3_3site_cleaner",
     "TrpBCleanerConfig",
     "create_trpb_cleaner",
     "clean_trpb_dataset",
