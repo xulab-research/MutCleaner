@@ -76,6 +76,7 @@ def create_dbd_2017_cleaner(
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
+        drop_na_columns=["mut_seq"],
     )
     pipeline.delayed_then(
         subtract_labels_by_wt,
@@ -89,7 +90,7 @@ def create_dbd_2017_cleaner(
     pipeline.delayed_then(
         validate_mutations,
         mutation_column="source_mutation",
-        offset=25,
+        offset=1,
         num_workers=config.num_workers,
     )
     pipeline.delayed_then(
@@ -135,6 +136,9 @@ def clean_dbd_2017_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDatase
             "source_data_url": "https://github.com/JoeThorntonLab/nature-2017_RH-scanning",
             "source_table": "Prepared shared AncSR1+11P ERE or SRE table",
             "source_column": "meanF_pooled",
+            "reference_scope": "Full 82-residue AncSR1+11P DNA-binding domain",
+            "reference_accession": "AJC02122.1",
+            "reference_background_source": "https://doi.org/10.1016/j.cell.2014.09.003",
             "measured_property": "Reporter Activity",
             "measurement_type": "Pooled log fluorescence minus the measured wild-type value",
             "label_unit": "dimensionless",
