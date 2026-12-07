@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import pandas as pd
-
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+import pandas as pd
 
 from .. import __version__
 from ..core.dataset import MutationDataset
@@ -17,22 +17,21 @@ from .basic_cleaners import (
     filter_and_clean_data,
     infer_mutations_from_sequences,
     read_dataset,
-    subtract_labels_by_wt,
+    subtract_labels_by_wt
 )
-from .pard3_3site_custom_cleaner import prepare_table
+from .pard3_3site_custom_cleaners import prepare_table
 
-__all__ = [
-    "ParD3ThreeSiteCleanerConfig",
-    "create_pard3_3site_cleaner",
-    "clean_pard3_3site_dataset",
-]
+__all__ = ["ParD3ThreeSiteCleanerConfig", "create_pard3_3site_cleaner", "clean_pard3_3site_dataset"]
 
 
 @dataclass
 class ParD3ThreeSiteCleanerConfig(BaseCleanerConfig):
     """Settings for the ParD3-3site pipeline."""
 
+    # Pipeline name
     pipeline_name: str = "ParD3-3site"
+
+    # Worker count for mutation inference
     num_workers: int = 1
 
     def validate(self) -> None:
@@ -40,18 +39,16 @@ class ParD3ThreeSiteCleanerConfig(BaseCleanerConfig):
         super().validate()
 
 
-def create_pard3_3site_cleaner(
-    dataset_or_path: pd.DataFrame | str | Path,
-    config: ParD3ThreeSiteCleanerConfig | dict[str, Any] | str | Path | None = None,
-) -> Pipeline:
+def create_pard3_3site_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: ParD3ThreeSiteCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for the ParD3 three-site ParE2 fitness measurements from Lite et al.
 
     Parameters
     ----------
     dataset_or_path : pd.DataFrame or str or Path
         Published GEO fitness table, or a path to its CSV or CSV.GZ file.
-    config : ParD3ThreeSiteCleanerConfig or dict or str or Path, optional
-        Configuration instance, overrides, or path to a JSON configuration.
+    config : ParD3ThreeSiteCleanerConfig or dict or str or Path or None
+        Configuration instance, overrides, path to a JSON configuration, or
+        ``None`` for default settings.
 
     Returns
     -------
@@ -64,15 +61,21 @@ def create_pard3_3site_cleaner(
         config = ParD3ThreeSiteCleanerConfig().merge(config)
     elif isinstance(config, (str, Path)):
         config = ParD3ThreeSiteCleanerConfig.from_json(config)
+    elif not isinstance(config, ParD3ThreeSiteCleanerConfig):
+        raise TypeError("config must be a ParD3ThreeSiteCleanerConfig, dict, JSON path or None")
 
     pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
+    elif not isinstance(dataset_or_path, pd.DataFrame):
+        raise TypeError("dataset_or_path must be a DataFrame or file path")
 
     pipeline.delayed_then(prepare_table)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
+        exclude_patterns=None,
+        drop_na_columns=None
     )
     pipeline.delayed_then(
         subtract_labels_by_wt,
@@ -80,13 +83,21 @@ def create_pard3_3site_cleaner(
         label_columns="label",
         mutation_column="wt_marker",
         wt_identifier="WT",
+        suffix="_minus_wt",
         in_place=True,
         drop_wt_row=True,
+        keep_without_wt=False
     )
     pipeline.delayed_then(
         infer_mutations_from_sequences,
+        wt_sequence_column="wt_seq",
+        mut_sequence_column="mut_seq",
+        mutation_sep=",",
         sequence_type="protein",
         num_workers=config.num_workers,
+        alphabet=None,
+        include_ambiguous=False,
+        include_sec_pyl=False
     )
     pipeline.delayed_then(
         convert_to_mutation_dataset_format,
@@ -96,7 +107,11 @@ def create_pard3_3site_cleaner(
         mutated_sequence_column="mut_seq",
         sequence_type="protein",
         label_column="label",
+        mutation_set_prefix="set",
+        additional_metadata=None,
         offset=0,
+        include_ambiguous=False,
+        include_sec_pyl=False
     )
     return pipeline
 
@@ -114,22 +129,20 @@ def clean_pard3_3site_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDat
     tuple[Pipeline, MutationDataset]
         Executed pipeline and standardized mutation dataset.
     """
-    pipeline.execute()
+    pipeline.execute(steps=None)
     mutations, references = pipeline.data
-    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name)
-    dataset.metadata.update(
-        {
-            "mutcleaner_version": __version__,
-            "source_doi": "10.7554/eLife.60924",
-            "source_url": "https://doi.org/10.7554/eLife.60924",
-            "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897",
-            "source_table": "GSE153897_Variant_fitness.csv.gz",
-            "source_column": "W_ParE2",
-            "measured_property": "Organismal Fitness",
-            "measurement_type": "ParE2 fitness minus the measured wild-type score",
-            "label_unit": "dimensionless",
-            "label_direction": "higher_is_more",
-            "assay": "ParE2 neutralization by pooled growth selection",
-        },
-    )
+    dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name, specific_mutation_type=None)
+    dataset.metadata.update({
+        "mutcleaner_version": __version__,
+        "source_doi": "10.7554/eLife.60924",
+        "source_url": "https://doi.org/10.7554/eLife.60924",
+        "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897",
+        "source_table": "GSE153897_Variant_fitness.csv.gz",
+        "source_column": "W_ParE2",
+        "measured_property": "Organismal Fitness",
+        "measurement_type": "ParE2 fitness minus the measured wild-type score",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "ParE2 neutralization by pooled growth selection"
+    })
     return pipeline, dataset

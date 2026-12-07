@@ -6,6 +6,8 @@ import pandas as pd
 
 from ..core.pipeline import pipeline_step
 
+__all__ = ["prepare_table"]
+
 _REFERENCE = "MANVEKMSVAVTPQQAAVMREAVEAGEYATASEIVREAVRDWLAKRELRHDDIRRLRQLWDEGKASGRPEPVDFDALRKEARQKLTEVPPNGR"
 
 
