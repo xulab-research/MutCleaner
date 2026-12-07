@@ -723,7 +723,7 @@ See {py:class}`mutcleaner.cleaners.TrpBCleanerConfig` for details.
 
 ## TrpB three-site libraries
 
-[Johnston et al.](https://doi.org/10.1073/pnas.2400439121) published the nine libraries in [CaltechDATA](https://doi.org/10.22002/h5rah-5z170). Pass the extracted `figure_data/3-site_merged_replicates` directory or a CSV with `lib`, `AAs`, and `fitness` columns. The cleaner uses the 389-residue parent sequence without its C-terminal tag, excludes stop variants, and subtracts the measured parent fitness separately for each library.
+[Johnston et al.](https://doi.org/10.1073/pnas.2400439121) published the nine libraries in [CaltechDATA](https://doi.org/10.22002/h5rah-5z170). Pass the extracted `figure_data/3-site_merged_replicates` directory or a CSV with `lib`, `AAs`, and `fitness` columns. The cleaner uses the 397-residue Tm9D8* growth-assay construct from Supplementary Table S3, including its C-terminal tag, excludes stop variants, and subtracts the measured parent fitness separately for each library.
 
 ```python
 from mutcleaner.cleaners import clean_trpb_3site_dataset, create_trpb_3site_cleaner

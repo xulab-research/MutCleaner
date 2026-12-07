@@ -124,6 +124,7 @@ def clean_trpb_3site_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationData
             "source_data_url": "https://doi.org/10.22002/h5rah-5z170",
             "source_table": "*_simplified_AA_data.csv",
             "source_column": "fitness",
+            "reference_scope": "Full 397-residue Tm9D8* growth construct, including the C-terminal tag",
             "measured_property": "Organismal Fitness",
             "measurement_type": "Normalized growth fitness minus the library-specific parent value",
             "label_unit": "dimensionless",
