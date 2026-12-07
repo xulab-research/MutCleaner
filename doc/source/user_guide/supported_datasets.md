@@ -1286,7 +1286,7 @@ See {py:class}`mutcleaner.cleaners.CodoncDNAProteolysisCleanerConfig` for detail
 
 ## DHFR codon fitness
 
-Use `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860). The cleaner keeps the original `m` label for each non-stop variant and omits the exact wild-type row. The experiment edited chromosomal `folA` at DHFR residues 26–28. The exported sequences cover the 9-nucleotide segment reported in the source table. Zero-based codon indices 0–2 correspond to DHFR residues 26–28.
+Use `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860). The cleaner keeps the original `m` label for each non-stop variant and omits the exact wild-type row. The experiment edited chromosomal `folA` at DHFR residues 26–28. Each exported sequence is the full-length chromosomal folA coding sequence (NC_000913.3:49823-50299, identical to UniProt P0ABQ4 / GenBank NP_414590) with the source 9-nucleotide segment placed at nucleotides 76–84. Zero-based codon indices 25–27 correspond to DHFR residues 26–28.
 
 ```python
 from mutcleaner.cleaners import clean_dhfr_codon_dataset, create_dhfr_codon_cleaner
