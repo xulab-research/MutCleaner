@@ -234,7 +234,10 @@ def create_antitoxin_pard3_cleaner(
                 label_columns=final_config.primary_label_column,
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
                 wt_identifier="WT",
+                suffix="_minus_wt",
                 in_place=True,
+                drop_wt_row=False,
+                keep_without_wt=False
             )
             .delayed_then(
                 apply_mutations_to_sequences,

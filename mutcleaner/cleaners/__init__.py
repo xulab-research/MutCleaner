@@ -1,5 +1,10 @@
 """Dataset-specific cleaning pipelines for MutCleaner."""
 
+from .crx_cleaner import (
+    CRXCleanerConfig,
+    create_crx_cleaner,
+    clean_crx_dataset,
+)
 from .cdna_proteolysis_cleaner import (
     CDNAProteolysisCleanerConfig,
     clean_cdna_proteolysis_dataset,
@@ -15,6 +20,7 @@ from .dhfr_protein_cleaner import (
     clean_dhfr_protein_dataset,
     create_dhfr_protein_cleaner,
 )
+from .hydro_cleaner import HydroCleanerConfig, clean_hydro_dataset, create_hydro_cleaner
 from .human_domainome_sup2_cleaner import (
     HumanDomainomeSup2CleanerConfig,
     clean_human_domainome_sup2_dataset,
@@ -95,8 +101,22 @@ from .codon_human_myoglobin_cleaner import (
     create_codon_human_myoglobin_cleaner,
     clean_codon_human_myoglobin_dataset,
 )
+from .flip2_cleaner import (
+    FLIP2CleanerConfig,
+    create_flip2_cleaner,
+    clean_flip2_dataset,
+)
+from .rho_max_cleaner import (
+    RhoMaxCleanerConfig,
+    create_rho_max_cleaner,
+    clean_rho_max_dataset
+)
+
 
 __all__ = [
+    "CRXCleanerConfig",
+    "create_crx_cleaner",
+    "clean_crx_dataset",
     "CDNAProteolysisCleanerConfig",
     "create_cdna_proteolysis_cleaner",
     "clean_cdna_proteolysis_dataset",
@@ -106,6 +126,9 @@ __all__ = [
     "DHFRProteinCleanerConfig",
     "clean_dhfr_protein_dataset",
     "create_dhfr_protein_cleaner",
+    "HydroCleanerConfig",
+    "create_hydro_cleaner",
+    "clean_hydro_dataset",
     "HumanDomainomeSup2CleanerConfig",
     "create_human_domainome_sup2_cleaner",
     "clean_human_domainome_sup2_dataset",
@@ -154,4 +177,10 @@ __all__ = [
     "CodonHumanMyoglobinCleanerConfig",
     "create_codon_human_myoglobin_cleaner",
     "clean_codon_human_myoglobin_dataset",
+    "FLIP2CleanerConfig",
+    "create_flip2_cleaner",
+    "clean_flip2_dataset",
+    "RhoMaxCleanerConfig",
+    "create_rho_max_cleaner",
+    "clean_rho_max_dataset",
 ]
