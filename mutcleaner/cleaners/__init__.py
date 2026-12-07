@@ -1,5 +1,10 @@
 """Dataset-specific cleaning pipelines for MutCleaner."""
 
+from .crx_cleaner import (
+    CRXCleanerConfig,
+    create_crx_cleaner,
+    clean_crx_dataset,
+)
 from .cdna_proteolysis_cleaner import (
     CDNAProteolysisCleanerConfig,
     clean_cdna_proteolysis_dataset,
@@ -104,6 +109,9 @@ from .rho_max_cleaner import (
 
 
 __all__ = [
+    "CRXCleanerConfig",
+    "create_crx_cleaner",
+    "clean_crx_dataset",
     "CDNAProteolysisCleanerConfig",
     "create_cdna_proteolysis_cleaner",
     "clean_cdna_proteolysis_dataset",
