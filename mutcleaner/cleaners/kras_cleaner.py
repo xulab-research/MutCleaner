@@ -59,7 +59,7 @@ def create_kras_cleaner(
     config : KRASCleanerConfig or dict or str or Path, optional
         Configuration instance, overrides, or path to a JSON configuration.
     reference_fasta : str or Path
-        Path to a FASTA file containing the reference sequence.
+        Path to a full-length KRAS4B FASTA or its residues 2-188 fragment.
     k27_directory : str or Path, optional
         Directory containing the three MAVEdb K27 block exports. Required for K27.
 
@@ -77,7 +77,7 @@ def create_kras_cleaner(
 
     assay = config.assay or ("BindingPCA RAF1RBD" if config.score_type == "fitness" else "folding")
     pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
-    metadata = {"assay": assay}
+    metadata = {"assay": assay, "reference_scope": "Full-length KRAS4B, residues 1-188"}
     if config.score_type == "ddg":
         metadata.update(
             source_data_url="https://doi.org/10.1038/s41586-023-06954-0",
@@ -123,11 +123,11 @@ def create_kras_cleaner(
             apply_mutations_to_sequences,
             sequence_column="wt_seq",
             mutation_column="mut_info",
-            offset=2,
+            offset=1,
             num_workers=config.num_workers,
         )
         annotation_column = "mut_info"
-        annotation_offset = 2
+        annotation_offset = 1
     pipeline.delayed_then(
         convert_to_mutation_dataset_format,
         name_column="name",

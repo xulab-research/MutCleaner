@@ -27,13 +27,14 @@ _SUBSTITUTION = re.compile(r"([A-Z][a-z]{2})([0-9]+)([A-Z][a-z]{2}|=)")
 
 
 def read_reference(reference_fasta: str | Path) -> str:
-    """Read the KRAS4B fragment corresponding to residues 2 through 188."""
+    """Read full-length KRAS4B, restoring Met1 for a residues 2-188 FASTA."""
     (reference,) = load_sequences_from_fasta(reference_fasta, ProteinSequence).values()
-    if len(reference) == 188 and str(reference).startswith("M"):
-        return str(reference)[1:]
-    if len(reference) != 187:
+    sequence = str(reference)
+    if len(sequence) == 187:
+        sequence = "M" + sequence
+    if len(sequence) != 188 or not sequence.startswith("M"):
         raise ValueError("KRAS requires full-length KRAS4B or its 2-188 fragment")
-    return str(reference)
+    return sequence
 
 
 def sequence_from_hgvs(annotation: str, reference: str) -> str:
@@ -48,7 +49,7 @@ def sequence_from_hgvs(annotation: str, reference: str) -> str:
         if match is None:
             raise ValueError(f"Invalid KRAS protein annotation: {annotation!r}")
         old, position, new = match.groups()
-        index = int(position) - 2
+        index = int(position) - 1
         if not 0 <= index < len(reference) or reference[index] != _AMINO_ACIDS[old]:
             raise ValueError(f"KRAS annotation disagrees with the reference: {annotation!r}")
         if new != "=":
@@ -79,7 +80,9 @@ def prepare_kras_fitness(
         rows = table.loc[table["assay"].eq(assay), ["aa_seq", "nor_fitness"]].copy()
         if assay == "BindingPCA full length RAF1":
             short = rows["aa_seq"].str.len().eq(63)
-            rows.loc[short, "aa_seq"] += reference[63:]
+            rows.loc[short, "aa_seq"] += reference[64:]
+        missing_met = rows["aa_seq"].str.len().eq(len(reference) - 1)
+        rows.loc[missing_met, "aa_seq"] = reference[0] + rows.loc[missing_met, "aa_seq"]
 
     labels = pd.to_numeric(rows["nor_fitness"], errors="coerce")
     valid = rows["aa_seq"].notna() & rows["aa_seq"].ne(reference) & ~rows["aa_seq"].str.contains("*", regex=False, na=False)
