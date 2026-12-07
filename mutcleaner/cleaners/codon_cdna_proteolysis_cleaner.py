@@ -139,6 +139,8 @@ def create_codon_cdna_proteolysis_cleaner(
     ----------
     dataset_or_path : Optional[Union[pd.DataFrame, str, Path]]
         Raw dataset DataFrame or file path to cDNAProteolysis dataset.
+    sequence_source : Union[Dict[str, str], str, Path]
+        Path to the file containing protein name to wild-type DNA sequence mappings.
     config : Optional[Union[CodoncDNAProteolysisCleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
         - CodoncDNAProteolysisCleanerConfig object

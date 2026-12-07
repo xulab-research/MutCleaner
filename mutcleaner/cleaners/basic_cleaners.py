@@ -794,7 +794,7 @@ def validate_mutations(dataset: pd.DataFrame, mutation_column: str = "mut_info",
         Alphabet to use for mutation validation. A supplied alphabet takes precedence
         over ``include_ambiguous`` and ``include_sec_pyl``.
         The default protein alphabet excludes the stop symbol (``*``).
-    exclude : Union[str, List[str], callable, None], default=None
+    exclude_patterns : Union[str, List[str], callable, None], default=None
         Patterns to exclude from validation. Can be:
         - A regex pattern string (e.g., r'^WT$|^wildtype$')
         - A list of exact strings to match (e.g., ['WT', 'wildtype', 'UNKNOWN'])
@@ -1597,12 +1597,12 @@ def average_labels_by_name(dataset: pd.DataFrame, name_columns: Union[str, Seque
 
     Parameters
     ----------
-    df : pd.DataFrame
+    dataset : pd.DataFrame
         Input dataframe.
     name_columns : Union[str, Sequence[str]]
         Column name(s) used for grouping (the "name" keys). Supports
         a single column or multiple columns for composite keys.
-    label_cols : Union[str, Sequence[str]]
+    label_columns : Union[str, Sequence[str]]
         Label column(s) to average.
     remove_origin_columns : bool, default True
         If True, return one row per name with averaged labels using the
@@ -2387,10 +2387,16 @@ def add_sequences_to_dataset(dataset: pd.DataFrame, sequence_source: Union[Dict[
     ----------
     dataset : pd.DataFrame
         Dataset containing protein names
-    sequence_source : Dict[str, str]
-        Mapping from protein name to full wild-type sequence
+    sequence_source : Union[Dict[str, str], str, Path]
+        Mapping from protein name to full wild-type sequence, or path to a sequence file
+        loaded via ``load_sequences``
     name_column : str, default='name'
         Column name containing protein identifiers
+    sequence_column : str, default='sequence'
+        Name of the output column used to store the mapped wild-type sequences
+    header_parser : Optional[Callable[[str], Tuple[str, Dict[str, str]]]], default=None
+        Function to parse FASTA headers when ``sequence_source`` is a FASTA file path
+        (passed to ``load_sequences``)
 
     Returns
     -------

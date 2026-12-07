@@ -352,8 +352,8 @@ class Pipeline:
 
         Parameters
         ----------
-        index : int
-            Index of the delayed step to remove
+        index_or_name : Union[int, str]
+            Index or step name of the delayed step to remove
 
         Returns
         -------
@@ -816,7 +816,10 @@ def pipeline_step(_func: Optional[Callable[P, R]] = None, *, name: Optional[str]
 
     Parameters
     ----------
-    name : Optional[str]
+    _func : Optional[Callable[P, R]], default=None
+        Function to decorate when used directly as ``@pipeline_step`` without parentheses.
+        If None, returns a decorator factory (for ``@pipeline_step(...)`` usage).
+    name : Optional[str], default=None
         Custom name for the step. If None, uses function name.
 
     Examples
