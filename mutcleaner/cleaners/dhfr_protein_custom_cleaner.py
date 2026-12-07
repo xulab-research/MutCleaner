@@ -1,4 +1,4 @@
-"""Dataset-specific cleaning steps."""
+"""Dataset-specific steps placing the DHFR saturation window at residues 26-28 of the full-length DHFR protein (identical to UniProt P0ABQ4)."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ from ..core.codon import CodonTable
 from ..core.pipeline import pipeline_step
 
 _REFERENCE = "ADL"
+DHFR_PROTEIN = "MISLIAALAVDRVIGMENAMPWNLPADLAWFKRNTLNKPVIMGRHTWESIGRPLPGRKNIILSSQPGTDDRVTWVKSVDEAIAACGDVPEIMVIGGGRVYEQFLPKAQKLYLTHIDAEVEGDTHFPDYEPDDWESVFSEFHDADAQNSHSYCFEILERR"
+SATURATION_WINDOW = slice(25, 28)
 
 
 @pipeline_step
@@ -33,4 +35,5 @@ def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
     labels = pd.to_numeric(table["m"], errors="coerce")
     valid &= amino_acids.ne(_REFERENCE) & labels.between(-float("inf"), float("inf"), inclusive="neither")
     means = labels.loc[valid].groupby(amino_acids.loc[valid], sort=False).mean()
-    return pd.DataFrame({"name": "folA", "wt_seq": _REFERENCE, "mut_seq": means.index, "label": means.to_numpy()})
+    sequences = DHFR_PROTEIN[: SATURATION_WINDOW.start] + means.index + DHFR_PROTEIN[SATURATION_WINDOW.stop:]
+    return pd.DataFrame({"name": "folA", "wt_seq": DHFR_PROTEIN, "mut_seq": sequences, "label": means.to_numpy()})
