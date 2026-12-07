@@ -931,13 +931,12 @@ SOURCE_DOI_BY_FILENAME = {
 
 
 def main():
-    raw_data_dir = Path("raw_dataset/RBD_ACE2_Dataset")
-    raw_data_dir.mkdir(parents=True, exist_ok=True)
+    # Prepare data
+    mutcleaner.download_rbd_ace2_source_file("raw_dataset/RBD_ACE2_Dataset", overwrite=True)
 
+    # File settings
+    raw_data_dir = Path("raw_dataset/RBD_ACE2_Dataset")
     dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
-    if not dataset_file_paths:
-        mutcleaner.download_rbd_ace2_source_file(str(raw_data_dir), overwrite=True, sub_dataset=None)
-        dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
 
     for dataset_file_path in dataset_file_paths:
         dataset_name = dataset_file_path.stem
@@ -1301,56 +1300,59 @@ dataset.save("cleaned_dataset/dhfr_codon", save_type="mutcleaner")
 
 ### Basic Usage
 
-You can download the source file directly by running (see {py:func}`mutcleaner.utils.download_codon_dms_substitutions_source_file` for details):
+Place `mavedb_metadata.csv` in `raw_dataset/Codon_DMS_Substitutions_Dataset/` and run the example from the `clean_dataset/` directory. Each run downloads the source ZIP with `overwrite=True`. The cleaner matches each score set directory in the ZIP archive to one CSV row using `urn_name`. For example, the score set `urn:mavedb:00000001-a-4` uses the directory name `urn_mavedb_00000001-a-4` as its matching key.
+
+| CSV column | Meaning |
+| --- | --- |
+| `urn_name` | Score set directory name, used only for matching |
+| `experiment_title` | Title of the parent MaveDB experiment |
+| `shortDescription` | Short description of the parent experiment |
+| `abstractText` | Abstract of the parent experiment |
+| `methodText` | Methods text of the parent experiment |
+| `urn` | Parent experiment URN, for example `urn:mavedb:00000001-a` |
+
+The five parent experiment fields are saved as top-level keys in each score set's `metadata.json`, alongside its existing metadata. The original text and paragraph breaks are preserved.
+
 ```python
-import pickle
+import multiprocessing
 from pathlib import Path
-from mutcleaner import download_codon_dms_substitutions_source_file
-from mutcleaner.cleaners import (
-    create_codon_dms_substitutions_cleaner,
-    clean_codon_dms_substitutions_dataset,
-)
+
+import mutcleaner
 
 
 def main():
-    # download the Codon DMS Substitutions Dataset
-    download_codon_dms_substitutions_source_file("raw_dataset/Codon_DMS_Substitutions_Dataset", overwrite=True)
+    # Prepare dataset
+    source_dir = Path("raw_dataset/Codon_DMS_Substitutions_Dataset")
+    mutcleaner.download_codon_dms_substitutions_source_file(str(source_dir), overwrite=True)
 
     # File settings
-    dataset_filepath = Path("raw_dataset/Codon_DMS_Substitutions_Dataset/Codon_DMS_Substitutions_Dataset.zip")
-    artifact_path = Path("logs/Codon_DMS_Substitutions_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Codon_DMS_Substitutions_Dataset")
-
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+    dataset_filepath = source_dir / "Codon_DMS_Substitutions_Dataset.zip"
+    metadata_filepath = source_dir / "mavedb_metadata.csv"
+    artifact_dir = Path("logs/Codon_DMS_Substitutions_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    codon_dms_substitutions_cleaning_pipeline = create_codon_dms_substitutions_cleaner(dataset_filepath)
-    codon_dms_substitutions_cleaning_pipeline, codon_dms_substitutions_dataset = clean_codon_dms_substitutions_dataset(
-        codon_dms_substitutions_cleaning_pipeline
-    )
+    # Match the MaveDB experiment metadata to each score set by its directory name.
+    pipeline = mutcleaner.cleaners.create_codon_dms_substitutions_cleaner(dataset_filepath, config={"metadata_path": metadata_filepath})
+    pipeline, dataset = mutcleaner.cleaners.clean_codon_dms_substitutions_dataset(pipeline)
 
     # Save data
-    codon_dms_substitutions_dataset.save("cleaned_dataset/cleaned_Codon_DMS_Substitutions_Dataset")
-    codon_dms_substitutions_cleaning_pipeline.save_artifacts(artifact_path)
+    dataset.save("cleaned_dataset/cleaned_Codon_DMS_Substitutions_Dataset")
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
+    # Export cleaning artifacts
+    pipeline.save_artifacts(artifact_dir / "artifacts.pkl")
+    for artifact_name, artifact_df in pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 
 
 if __name__ == "__main__":
-    import multiprocessing
-
     multiprocessing.freeze_support()
     main()
-
 ```
 
 ### Advanced Settings
 
+Omit `metadata_path` to clean the dataset using the ZIP archive or an extracted directory alone.
 See {py:class}`mutcleaner.cleaners.CodonDMSSubstitutionsCleanerConfig` for details.
 
 ## Codon Human Myoglobin Epistasis Dataset
@@ -1413,3 +1415,106 @@ if __name__ == "__main__":
 ### Advanced Settings
 
 See {py:class}`mutcleaner.cleaners.CodonHumanMyoglobinCleanerConfig` for details.
+
+## Hydro Dataset
+
+The Hydro cleaner uses the `Protein`, `aa_seq` and `fitness_raw` columns in `GSE266299_sparse_DTS_core_mutagenesis_scores.csv`. Place the CSV in `raw_dataset/Hydro_Dataset/` and run the example from the directory containing `raw_dataset/`.
+
+For proteins with a measured native wild type, each variant label is its fitness minus the wild-type fitness. Proteins without a native wild-type measurement retain their original `fitness_raw` values. Each protein's `metadata.json` records its label definition in `measurement_type`.
+
+```python
+import multiprocessing
+from pathlib import Path
+
+import mutcleaner
+
+
+def main():
+    # File settings
+    dataset_filepath = Path("raw_dataset/Hydro_Dataset/GSE266299_sparse_DTS_core_mutagenesis_scores.csv")
+    artifact_dir = Path("logs/Hydro_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    hydro_cleaning_pipeline = mutcleaner.cleaners.create_hydro_cleaner(dataset_filepath, config=None)
+    hydro_cleaning_pipeline, hydro_dataset = mutcleaner.cleaners.clean_hydro_dataset(hydro_cleaning_pipeline)
+
+    # Save data
+    hydro_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1126/science.adq3948",
+        "source_url": "https://www.science.org/doi/10.1126/science.adq3948",
+        "measured_property": "Stability",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "Yeast abundance protein-fragment complementation assay (AbundancePCA)"
+    })
+    inferred = hydro_cleaning_pipeline.get_step_result("infer_mutations_from_sequences")
+    proteins_with_wt = set(inferred.loc[inferred["inferred_mutations"] == "WT", "name"])
+    for protein, sequence in hydro_dataset.reference_sequences.items():
+        measurement_type = "AbundancePCA fitness difference (variant minus native wild type)" if protein in proteins_with_wt else "AbundancePCA fitness (unscaled DiMSum score)"
+        sequence.metadata["dataset_metadata"] = {"measurement_type": measurement_type}
+
+    hydro_dataset.save("cleaned_dataset/cleaned_Hydro_Dataset", save_type="mutcleaner")
+    hydro_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in hydro_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    main()
+```
+
+## CRX Dataset
+
+### Basic Usage
+
+Place `Supplemental_Table_S3.xlsx` from [Shepherdson et al.](https://doi.org/10.1101/gr.279415.124) in `raw_dataset/CRX_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner reads the second row (`header=1`) as column headers, uses the canonical 299-residue human CRX wild-type sequence (UniProt `O43186`), retains `normalized_activity_score_mean` (wild type = 1) as the label, and exports zero-based mutation coordinates.
+
+```python
+import multiprocessing
+from pathlib import Path
+
+import mutcleaner
+
+
+def main():
+    # File settings
+    dataset_filepath = Path("raw_dataset/CRX_Dataset/Supplemental_Table_S3.xlsx")
+    artifact_dir = Path("logs/CRX_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    crx_cleaning_pipeline = mutcleaner.cleaners.create_crx_cleaner(dataset_filepath, config=None)
+    crx_cleaning_pipeline, crx_dataset = mutcleaner.cleaners.clean_crx_dataset(crx_cleaning_pipeline)
+
+    # Save data
+    crx_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1101/gr.279415.124",
+        "source_url": "https://doi.org/10.1101/gr.279415.124",
+        "measured_property": "Activity",
+        "measurement_type": "Mean activity score normalized to wild type",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "Fluorescent transcriptional reporter assay with FACS and barcode sequencing"
+    })
+    crx_dataset.save("cleaned_dataset/cleaned_CRX_Dataset", save_type="mutcleaner")
+    crx_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in crx_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    main()
+```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.CRXCleanerConfig` for details.

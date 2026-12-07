@@ -288,6 +288,9 @@ def infer_single_mutationset(row_data: Tuple, dataset_columns: Index, wt_sequenc
         if len(wt_seq) != len(mut_seq):
             raise ValueError(f"Sequence length mismatch: WT={len(wt_seq)}, MUT={len(mut_seq)}")
 
+        if isinstance(wt_seq, ProteinSequence) and wt_seq == mut_seq:
+            return "WT", None
+
         mutations = wt_seq.infer_mutation(mut_seq)
         inferred_mutations = mutation_sep.join(tuple(map(str, mutations.mutations)))
         return inferred_mutations, None

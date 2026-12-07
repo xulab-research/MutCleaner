@@ -154,8 +154,10 @@ def create_chitosanase_dtm_cleaner(
                 label_columns=label_column,
                 mutation_column=mutation_column,
                 wt_identifier="WT",
+                suffix="_minus_wt",
                 in_place=True,
                 drop_wt_row=True,
+                keep_without_wt=False
             )
             .delayed_then(
                 apply_mutations_to_sequences,
