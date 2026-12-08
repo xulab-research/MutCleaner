@@ -1,4 +1,4 @@
-# mutcleaner/cleaners/trpb_custom_cleaner.py
+# mutcleaner/cleaners/trpb_custom_cleaners.py
 
 from __future__ import annotations
 

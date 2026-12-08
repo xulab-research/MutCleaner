@@ -18,7 +18,7 @@ from .basic_cleaners import (
     filter_and_clean_data,
     subtract_labels_by_wt,
 )
-from .chitosanase_dtm_custom_cleaner import parse_chitosanase_raw_file
+from .chitosanase_dtm_custom_cleaners import parse_chitosanase_raw_file
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 
@@ -154,8 +154,10 @@ def create_chitosanase_dtm_cleaner(
                 label_columns=label_column,
                 mutation_column=mutation_column,
                 wt_identifier="WT",
+                suffix="_minus_wt",
                 in_place=True,
                 drop_wt_row=True,
+                keep_without_wt=False
             )
             .delayed_then(
                 apply_mutations_to_sequences,

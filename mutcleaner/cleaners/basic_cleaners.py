@@ -794,7 +794,7 @@ def validate_mutations(dataset: pd.DataFrame, mutation_column: str = "mut_info",
         Alphabet to use for mutation validation. A supplied alphabet takes precedence
         over ``include_ambiguous`` and ``include_sec_pyl``.
         The default protein alphabet excludes the stop symbol (``*``).
-    exclude : Union[str, List[str], callable, None], default=None
+    exclude_patterns : Union[str, List[str], callable, None], default=None
         Patterns to exclude from validation. Can be:
         - A regex pattern string (e.g., r'^WT$|^wildtype$')
         - A list of exact strings to match (e.g., ['WT', 'wildtype', 'UNKNOWN'])
@@ -1597,12 +1597,12 @@ def average_labels_by_name(dataset: pd.DataFrame, name_columns: Union[str, Seque
 
     Parameters
     ----------
-    df : pd.DataFrame
+    dataset : pd.DataFrame
         Input dataframe.
     name_columns : Union[str, Sequence[str]]
         Column name(s) used for grouping (the "name" keys). Supports
         a single column or multiple columns for composite keys.
-    label_cols : Union[str, Sequence[str]]
+    label_columns : Union[str, Sequence[str]]
         Label column(s) to average.
     remove_origin_columns : bool, default True
         If True, return one row per name with averaged labels using the
@@ -2101,47 +2101,38 @@ def add_columns(dataset: pd.DataFrame, columns_to_add: Dict[str, Any], overwrite
 
 
 @multiout_step(main="successful", failed="failed")
-def subtract_labels_by_wt(dataset: pd.DataFrame, name_column: str, label_columns: Union[str, Sequence[str]], mutation_column: str, wt_identifier: str = "wt", suffix: str = "_minus_wt", in_place: bool = False, drop_wt_row: bool = False) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    For each group defined by ``name_column``, subtract the group's WT label values
-    (where ``mutation_column == wt_identifier``) from all rows' label values.
-
-    Returns two dataframes via the multi-output step:
-    - **successful**: rows of groups where subtraction succeeded
-      (columns overwritten if ``in_place=True``; otherwise new columns ``<label><suffix>`` are added).
-      If ``drop_wt_row=True``, WT rows are removed in this output.
-    - **failed**: one (or more) diagnostic rows per failed group, including an
-      ``error_message`` column describing the reason.
-
-    Failure conditions (per group)
-    ------------------------------
-    - No WT row found
-    - Multiple WT rows found
-    - Any WT label value is NaN
-    - Arithmetic/type error during subtraction
+def subtract_labels_by_wt(dataset: pd.DataFrame, name_column: str, label_columns: Union[str, Sequence[str]], mutation_column: str, wt_identifier: str, suffix: str, in_place: bool, drop_wt_row: bool, *, keep_without_wt: bool) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Subtract each group's measured WT labels from its variant labels.
 
     Parameters
     ----------
     dataset : pandas.DataFrame
+        Variant and WT measurements.
     name_column : str
         Grouping key column.
     label_columns : Union[str, Sequence[str]]
         Numeric label column(s) to subtract by WT.
     mutation_column : str
         Column that identifies the WT row with ``wt_identifier``.
-    wt_identifier : str, default "wt"
+    wt_identifier : str
         Token used to mark the WT row.
-    suffix : str, default "_minus_wt"
+    suffix : str
         Suffix for new columns (ignored if ``in_place=True``).
-    in_place : bool, default False
-        If True, overwrite original label columns with the deltas.
-        If False, add new columns named ``<label><suffix>``.
-    drop_wt_row : bool, default False
+    in_place : bool
+        Write output labels to the original columns when True, or to new
+        columns named ``<label><suffix>`` when False.
+    drop_wt_row : bool
         If True, drop WT rows from the successful output.
+    keep_without_wt : bool
+        If a group has no WT row, retain its original label values in the
+        output columns when True, or report the group as failed when False.
+        A group with multiple WT rows or missing WT label values always fails.
 
     Returns
     -------
-    Tuple[pd.DataFrame, pd.DataFrame]
+    MultiOutput
+        The main DataFrame contains successful rows. The ``failed`` side output
+        contains one diagnostic row per failed group with an error message.
 
     Examples
     --------
@@ -2149,25 +2140,17 @@ def subtract_labels_by_wt(dataset: pd.DataFrame, name_column: str, label_columns
     ...     "name": ["A","A","B","B","B","C","C"],
     ...     "mut" : ["wt","A0G","wt","K2R","L3F","S1N","T4A"],
     ...     "y1"  : [10.0,  12.0, 20.0,  22.0,  19.0,  8.0,   6.0],
-    ...     "y2"  : [ 5.0,   4.0, 15.0,  10.0,  18.0,  3.0,   2.0],
+    ...     "y2"  : [ 5.0,   4.0, 15.0,  10.0,  18.0,  3.0,   2.0]
     ... })
-    >>> successful, failed = subtract_labels_by_wt(
-    ...     dataset=df,
-    ...     name_column="name",
-    ...     label_columns=["y1", "y2"],
-    ...     mutation_column="mut",
-    ...     wt_identifier="wt",
-    ...     in_place=True,
-    ...     drop_wt_row=True,
-    ... )
-    >>> successful
+    >>> result = subtract_labels_by_wt(df, "name", ["y1", "y2"], "mut", "wt", "_minus_wt", in_place=True, drop_wt_row=True, keep_without_wt=True)
+    Success: 5, Failed: 0
+    >>> result.main
       name  mut   y1   y2
     0    A  A0G  2.0 -1.0
     1    B  K2R  2.0 -5.0
     2    B  L3F -1.0  3.0
-    >>> failed["failed"]
-      name  mut   y1   y2                        error_message
-    0    C  S1N  8.0  3.0  No WT row (mutation_column == 'wt')
+    3    C  S1N  8.0  3.0
+    4    C  T4A  6.0  2.0
     """
     # Basic column presence checks (dataset-level)
     required = {name_column, mutation_column}
@@ -2189,6 +2172,13 @@ def subtract_labels_by_wt(dataset: pd.DataFrame, name_column: str, label_columns
     for _, grp in tqdm(dataset.groupby(name_column, sort=False), desc="Processing groups"):
         try:
             wt_rows = grp[grp[mutation_column] == wt_identifier]
+            if wt_rows.empty and keep_without_wt:
+                block = grp
+                if not in_place:
+                    block = grp.assign(**{f"{col}{suffix}": grp[col] for col in label_cols})
+                success_rows.extend(block.to_dict(orient="records"))
+                continue
+
             if wt_rows.empty:
                 err = grp.iloc[0].to_dict()
                 err["error_message"] = f"No WT row (mutation_column == {wt_identifier!r})"
@@ -2397,10 +2387,16 @@ def add_sequences_to_dataset(dataset: pd.DataFrame, sequence_source: Union[Dict[
     ----------
     dataset : pd.DataFrame
         Dataset containing protein names
-    sequence_source : Dict[str, str]
-        Mapping from protein name to full wild-type sequence
+    sequence_source : Union[Dict[str, str], str, Path]
+        Mapping from protein name to full wild-type sequence, or path to a sequence file
+        loaded via ``load_sequences``
     name_column : str, default='name'
         Column name containing protein identifiers
+    sequence_column : str, default='sequence'
+        Name of the output column used to store the mapped wild-type sequences
+    header_parser : Optional[Callable[[str], Tuple[str, Dict[str, str]]]], default=None
+        Function to parse FASTA headers when ``sequence_source`` is a FASTA file path
+        (passed to ``load_sequences``)
 
     Returns
     -------

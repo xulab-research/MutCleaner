@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import logging
-import pandas as pd
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+import pandas as pd
 
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
@@ -17,9 +18,7 @@ from .basic_cleaners import (
     validate_mutations,
     filter_stop_codon_mutations,
 )
-from .codon_dms_substitutions_custom_cleaners import (
-    read_codon_dms_substitutions_dataset,
-)
+from .codon_dms_substitutions_custom_cleaners import read_codon_dms_substitutions_dataset
 from ..core.alphabet import DNAAlphabet
 from ..core.dataset import MutationDataset
 from ..core.mutation import CodonMutation
@@ -67,6 +66,8 @@ class CodonDMSSubstitutionsCleanerConfig(BaseCleanerConfig):
         Label columns to aggregate.
     primary_label_column : str
         Primary label column used in the final dataset.
+    metadata_path : str or Path, optional
+        Path to the MaveDB experiment metadata CSV keyed by score set folder name.
     """
 
     column_mapping: Dict[str, str] = field(
@@ -92,6 +93,12 @@ class CodonDMSSubstitutionsCleanerConfig(BaseCleanerConfig):
     primary_label_column: str = "label"
 
     pipeline_name: str = "Codon DMS Substitutions Pipeline"
+    metadata_path: str | Path | None = None
+
+    def __post_init__(self) -> None:
+        if isinstance(self.metadata_path, Path):
+            self.metadata_path = str(self.metadata_path)
+        super().__post_init__()
 
     def validate(self) -> None:
         """Validate Codon DMS Substitutions cleaner configuration."""
@@ -162,11 +169,8 @@ def create_codon_dms_substitutions_cleaner(
         pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         pipeline = (
-            pipeline.delayed_then(read_codon_dms_substitutions_dataset)
-            .delayed_then(
-                extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
-            )
+            pipeline.delayed_then(read_codon_dms_substitutions_dataset, metadata_path=final_config.metadata_path)
+            .delayed_then(extract_and_rename_columns, column_mapping=final_config.column_mapping)
             .delayed_then(
                 filter_and_clean_data,
                 filters=final_config.filters,
@@ -246,6 +250,16 @@ def clean_codon_dms_substitutions_dataset(
 
         dataset_df, reference_sequences = pipeline.data
         dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences)
+
+        reference_metadata = pipeline.artifacts["read_codon_dms_substitutions_dataset.reference_metadata"]
+        if not reference_metadata.empty:
+            metadata_by_urn = reference_metadata.set_index("urn_name", verify_integrity=True).to_dict(orient="index")
+            missing = dataset.reference_sequences.keys() - metadata_by_urn.keys()
+            extra = metadata_by_urn.keys() - dataset.reference_sequences.keys()
+            if missing or extra:
+                raise ValueError(f"MaveDB metadata urn_name mismatch: missing {sorted(missing)}, unexpected {sorted(extra)}")
+            for reference_id, sequence in dataset.reference_sequences.items():
+                sequence.metadata.setdefault("dataset_metadata", {}).update(metadata_by_urn[reference_id])
 
         logger.info(f"Successfully cleaned Codon DMS Substitutions Dataset: " f"{len(dataset_df)} mutations from {len(reference_sequences)} sequences")
 
