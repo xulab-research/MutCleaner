@@ -13,6 +13,9 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
+    convert_data_types,
+    extract_and_rename_columns,
     convert_to_mutation_dataset_format,
     filter_and_clean_data,
     infer_mutations_from_sequences,
@@ -20,7 +23,7 @@ from .basic_cleaners import (
     subtract_labels_by_wt,
     validate_mutations,
 )
-from .dbd_2017_custom_cleaner import check_reported_mutations, prepare_table
+from .dbd_2017_custom_cleaner import ANCSR1_11P_DBD, check_reported_mutations, expand_recognition_window
 
 __all__ = [
     "DBD2017CleanerConfig",
@@ -72,7 +75,10 @@ def create_dbd_2017_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(prepare_table)
+    pipeline.delayed_then(extract_and_rename_columns, column_mapping={"reference_id": "name", "variant5": "variant5", "meanF_pooled": "label", "mutations": "source_mutation"})
+    pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
+    pipeline.delayed_then(add_columns, columns_to_add={"wt_seq": ANCSR1_11P_DBD})
+    pipeline.delayed_then(expand_recognition_window)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
@@ -82,10 +88,12 @@ def create_dbd_2017_cleaner(
         subtract_labels_by_wt,
         name_column="name",
         label_columns="label",
-        mutation_column="wt_marker",
+        mutation_column="source_mutation",
         wt_identifier="WT",
+        suffix="_minus_wt",
         in_place=True,
         drop_wt_row=True,
+        keep_without_wt=False,
     )
     pipeline.delayed_then(
         validate_mutations,

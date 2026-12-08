@@ -16,8 +16,8 @@ RECOGNITION_WINDOW = slice(24, 29)
 
 
 @pipeline_step
-def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns.
+def expand_recognition_window(table: pd.DataFrame) -> pd.DataFrame:
+    """Put the reported recognition window in the full experimental domain.
 
     Parameters
     ----------
@@ -29,24 +29,15 @@ def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
     pd.DataFrame
         Standardized input rows for the remaining pipeline steps.
     """
-    reference_rows = table["mutations"].eq("WT")
+    reference_rows = table["source_mutation"].eq("WT")
     reference_window = table.loc[reference_rows, "variant5"].item()
     if reference_window != ANCSR1_11P_DBD[RECOGNITION_WINDOW]:
         raise ValueError("Wild-type variant5 does not match AncSR1+11P residues 25-29")
 
     variants = table["variant5"].astype("string")
     valid_windows = variants.where(variants.str.fullmatch("[A-Z]{2}C[A-Z]{2}", na=False))
-    sequences = ANCSR1_11P_DBD[:RECOGNITION_WINDOW.start] + valid_windows + ANCSR1_11P_DBD[RECOGNITION_WINDOW.stop:]
-    return pd.DataFrame(
-        {
-            "name": table["reference_id"],
-            "wt_seq": ANCSR1_11P_DBD,
-            "mut_seq": sequences,
-            "label": pd.to_numeric(table["meanF_pooled"], errors="coerce"),
-            "wt_marker": table["mutations"].where(reference_rows, "variant"),
-            "source_mutation": table["mutations"],
-        },
-    )
+    sequences = ANCSR1_11P_DBD[: RECOGNITION_WINDOW.start] + valid_windows + ANCSR1_11P_DBD[RECOGNITION_WINDOW.stop :]
+    return table.assign(mut_seq=sequences)
 
 
 @multiout_step(main="success", failed="failed")
