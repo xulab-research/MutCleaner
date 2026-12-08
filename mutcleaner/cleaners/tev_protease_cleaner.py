@@ -11,15 +11,18 @@ from typing import Any
 from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
+from ..core.sequence import ProteinSequence, load_sequences_from_fasta
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
+    convert_data_types,
+    extract_and_rename_columns,
     convert_to_mutation_dataset_format,
     filter_and_clean_data,
     infer_mutations_from_sequences,
     read_dataset,
     subtract_labels_by_wt,
 )
-from .tev_protease_custom_cleaner import prepare_table
 
 __all__ = [
     "TEVProteaseCleanerConfig",
@@ -73,7 +76,10 @@ def create_tev_protease_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(prepare_table, reference_fasta=reference_fasta)
+    (reference,) = load_sequences_from_fasta(reference_fasta, ProteinSequence).values()
+    pipeline.delayed_then(extract_and_rename_columns, column_mapping={"Complete Sequence": "mut_seq", "Fitness Mean": "label"})
+    pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
+    pipeline.delayed_then(add_columns, columns_to_add={"name": "TEV_wt_sequence", "wt_seq": str(reference)})
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
@@ -82,10 +88,12 @@ def create_tev_protease_cleaner(
         subtract_labels_by_wt,
         name_column="name",
         label_columns="label",
-        mutation_column="wt_marker",
-        wt_identifier="WT",
+        mutation_column="mut_seq",
+        wt_identifier=str(reference),
+        suffix="_minus_wt",
         in_place=True,
         drop_wt_row=True,
+        keep_without_wt=False,
     )
     pipeline.delayed_then(
         infer_mutations_from_sequences,
