@@ -1,48 +1,51 @@
 from __future__ import annotations
 
+import tempfile
+import zipfile
+from pathlib import Path
+
 import pandas as pd
 from tqdm import tqdm
-from pathlib import Path
-from typing import TYPE_CHECKING
 
+from ..core.pipeline import multiout_step
 from ..utils.sequence_io import load_sequences
-from ..core.pipeline import pipeline_step
-
-if TYPE_CHECKING:
-    from typing import Union
 
 
-@pipeline_step
-def read_codon_dms_substitutions_dataset(data_path: Union[str, Path]) -> pd.DataFrame:
-    """
-    Read and combine all assays in the Codon DMS Substitutions Dataset.
-
-    The input can be either a directory or a ZIP archive containing MaveDB
-    assay subdirectories. Each assay directory must contain ``data.csv`` and
-    ``wt.fasta``. The wild-type sequence and assay directory name are added
-    to each dataset before all assays are concatenated.
+@multiout_step(main="data", reference_metadata="reference_metadata")
+def read_codon_dms_substitutions_dataset(data_path: str | Path, metadata_path: str | Path | None) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Read the Codon DMS assays and their MaveDB experiment metadata.
 
     Parameters
     ----------
-    data_path : Union[str, Path]
-        Path to the dataset directory or ZIP archive.
+    data_path : str or Path
+        ZIP archive or extracted directory containing the score set directories.
+        Each score set supplies a ``data.csv`` and a ``wt.fasta``.
+    metadata_path : str, Path or None
+        CSV keyed by score set directory name in the ``urn_name`` column.
+        Pass None to read only the assay data.
 
     Returns
     -------
-    pd.DataFrame
-        Combined dataset containing all assays with ``name`` and
-        ``wt_sequence`` columns.
+    MultiOutput
+        ``main`` contains the combined mutation rows with ``name`` and
+        ``wt_sequence``. The ``reference_metadata`` side output contains one
+        row per score set and is empty when no metadata path is supplied.
 
     Raises
     ------
     FileNotFoundError
-        If ``data_path`` does not exist.
+        If a supplied input path does not exist.
     ValueError
-        If no valid assay directories are found or an assay FASTA file does
-        not contain exactly one sequence.
+        If no valid assays are found, an assay FASTA does not contain exactly
+        one sequence, or the supplied metadata CSV contains no score sets.
     """
-    import tempfile
-    import zipfile
+    fields = ["urn_name", "experiment_title", "shortDescription", "abstractText", "methodText", "urn"]
+    if metadata_path is None:
+        reference_metadata = pd.DataFrame(columns=fields)
+    else:
+        reference_metadata = pd.read_csv(metadata_path, usecols=fields, dtype=str, keep_default_na=False)
+        if reference_metadata.empty:
+            raise ValueError("The MaveDB metadata CSV contains no score sets.")
 
     data_path = Path(data_path)
 
@@ -88,7 +91,7 @@ def read_codon_dms_substitutions_dataset(data_path: Union[str, Path]) -> pd.Data
 
         tqdm.write(f"Loaded Codon DMS Substitutions Dataset: " f"{len(dataset)} mutation records from {len(assay_dirs)} assays")
 
-        return dataset
+        return dataset, reference_metadata
 
     finally:
         if temp_dir is not None:

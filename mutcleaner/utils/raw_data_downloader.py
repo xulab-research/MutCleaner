@@ -614,6 +614,8 @@ def download_ctxm_source_file(
         The target directory where the file will be saved
     overwrite : bool, default=False
         Whether to overwrite the file if it already exists. Default is False.
+    sub_dataset : Optional[Literal["CTXM_Ampicillin_Epistasis_Dataset", "CTXM_Cefotaxime_Epistasis_Dataset"]], default=None
+        Sub-dataset to download. If None, download all CTX-M source files.
 
     Returns
     -------

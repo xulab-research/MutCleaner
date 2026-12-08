@@ -21,7 +21,7 @@ from .basic_cleaners import (
     subtract_labels_by_wt,
     validate_mutations,
 )
-from .rbd_custom_cleaner import (
+from .rbd_custom_cleaners import (
     add_reference_sequences_by_target,
     mark_wild_type_in_mut_info,
     standardize_rbd_target_names,
@@ -250,8 +250,10 @@ def create_rbd_antibody_cleaner(
             label_columns=final_config.label_columns,
             mutation_column=mutation_column,
             wt_identifier="WT",
+            suffix="_minus_wt",
             in_place=True,
             drop_wt_row=True,
+            keep_without_wt=False
         )
         .delayed_then(
             add_reference_sequences_by_target,
