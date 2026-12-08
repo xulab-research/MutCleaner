@@ -78,8 +78,8 @@ from .rbd_ace2_cleaner import (
 )
 from .tev_protease_cleaner import (
     TEVProteaseCleanerConfig,
-    clean_tev_protease_dataset,
     create_tev_protease_cleaner,
+    clean_tev_protease_dataset
 )
 from .rbd_antibody_cleaner import (
     RBDAntibodyCleanerConfig,
@@ -186,8 +186,8 @@ __all__ = [
     "create_chitosanase_dtm_cleaner",
     "clean_chitosanase_dtm_dataset",
     "TEVProteaseCleanerConfig",
-    "clean_tev_protease_dataset",
     "create_tev_protease_cleaner",
+    "clean_tev_protease_dataset",
     "RBDAntibodyCleanerConfig",
     "create_rbd_antibody_cleaner",
     "clean_rbd_antibody_dataset",

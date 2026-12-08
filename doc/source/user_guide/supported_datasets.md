@@ -1311,17 +1311,62 @@ Alternatively, you can download it from
 See {py:class}`mutcleaner.cleaners.RBDAntibodyCleanerConfig` for details.
 
 
-## FLIGHTED TEV protease fitness
+## TEV Protease Dataset
 
-Use `flighted_fitnesses.csv` and `TEV_wt_sequence.fasta` from the `TEV_Landscape` files on [Zenodo](https://doi.org/10.5281/zenodo.10779337), published with [Sundar et al.](https://doi.org/10.1101/2024.03.26.586797). The cleaner compares the complete sequences with the supplied reference and subtracts the measured wild-type `Fitness Mean` before exporting the variants.
+### Basic Usage
+
+Place `flighted_fitnesses.csv` (from `Data/TEV_Landscape/` in `Data.zip` on [Zenodo](https://doi.org/10.5281/zenodo.10779337), published with [Sundar et al.](https://doi.org/10.1016/j.cels.2026.101739)) in `raw_dataset/TEV_Protease_Dataset/`, and run the example from the directory containing `raw_dataset/`. The cleaner uses the configured 233-aa experimental TEV protease reference sequence (`TEV_wt_sequence`; N-terminal `GESL` replaced by `M`, C-terminal `ELVYSQ` truncated, and `S219V` background), infers zero-based amino acid substitutions across the four mutated S1-pocket positions (`T146`, `D148`, `H167`, `S170`; zero-based indices `142`, `144`, `163`, `166`), and subtracts the measured wild-type `Fitness Mean` (`WT = 0`) before exporting the variants.
 
 ```python
-from mutcleaner.cleaners import clean_tev_protease_dataset, create_tev_protease_cleaner
+import multiprocessing
+from pathlib import Path
 
-pipeline = create_tev_protease_cleaner("flighted_fitnesses.csv", reference_fasta="TEV_wt_sequence.fasta")
-pipeline, dataset = clean_tev_protease_dataset(pipeline)
-dataset.save("cleaned_dataset/tev_protease", save_type="mutcleaner")
+import mutcleaner
+
+
+def main():
+    # File settings
+    dataset_filepath = Path("raw_dataset/TEV_Protease_Dataset/flighted_fitnesses.csv")
+    artifact_dir = Path("logs/TEV_Protease_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    tev_cleaning_pipeline = mutcleaner.cleaners.create_tev_protease_cleaner(dataset_filepath, config=None)
+    tev_cleaning_pipeline, tev_dataset = mutcleaner.cleaners.clean_tev_protease_dataset(tev_cleaning_pipeline)
+
+    # Save data
+    tev_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1016/j.cels.2026.101739",
+        "source_url": "https://doi.org/10.1016/j.cels.2026.101739",
+        "source_data_url": "https://doi.org/10.5281/zenodo.10779337",
+        "source_table": "flighted_fitnesses.csv",
+        "source_column": "Fitness Mean",
+        "reference_scope": "Engineered 233-aa TEV NIa protease catalytic domain (N-terminal GESL replaced by M, C-terminal ELVYSQ truncated, S219V background)",
+        "reference_accession": "UniProt P04517 (residues 2042-2273 with N-terminal M and S219V)",
+        "source_residue_positions": [146, 148, 167, 170],
+        "measured_property": "Activity",
+        "measurement_type": "FLIGHTED-DHARMA inferred fitness mean minus the measured wild-type value (WT = 0)",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "DHARMA base-editing molecular recording assay of TEV protease cleavage activity on the wild-type substrate"
+    })
+    tev_dataset.save("cleaned_dataset/cleaned_TEV_Protease_Dataset", save_type="mutcleaner")
+    tev_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in tev_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    main()
 ```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.TEVProteaseCleanerConfig` for details.
 
 ## Chitosanase dTm Dataset
 
