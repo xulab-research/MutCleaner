@@ -174,6 +174,18 @@ Omit `metadata_path` to use the original DMS-only workflow.
 The `reference_metadata` artifact is then an empty table with the metadata headers.
 See {py:class}`mutcleaner.cleaners.ProteinGymCleanerConfig` for details.
 
+## DHFR protein fitness
+
+Use `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860). This cleaner translates the source sequences, excludes stops and rows that translate to the reference protein, and averages `m` within groups of synonymous variants. The experiment edited chromosomal `folA` at DHFR residues 26–28. Each exported sequence is the full-length 159-aa DHFR protein (UniProt P0ABQ4 / GenBank NP_414590) with the source amino-acid triple placed at residues 26–28. Zero-based residue indices 25–27 correspond to DHFR residues 26–28.
+
+```python
+from mutcleaner.cleaners import clean_dhfr_protein_dataset, create_dhfr_protein_cleaner
+
+pipeline = create_dhfr_protein_cleaner("fitness_data_wt.csv")
+pipeline, dataset = clean_dhfr_protein_dataset(pipeline)
+dataset.save("cleaned_dataset/dhfr_protein", save_type="mutcleaner")
+```
+
 ## Protein cDNA Proteolysis Dataset
 
 
