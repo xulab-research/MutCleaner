@@ -13,12 +13,15 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
+    convert_data_types,
+    extract_and_rename_columns,
     convert_to_mutation_dataset_format,
     filter_and_clean_data,
     infer_mutations_from_sequences,
     read_dataset,
 )
-from .phoq_custom_cleaner import prepare_table
+from .phoq_custom_cleaner import prepare_phoq_variants
 
 __all__ = [
     "PhoQCleanerConfig",
@@ -72,7 +75,10 @@ def create_phoq_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="xlsx")
 
-    pipeline.delayed_then(prepare_table, reference_fasta=reference_fasta)
+    pipeline.delayed_then(extract_and_rename_columns, column_mapping={"Variants": "variant", "Fitness": "label"})
+    pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
+    pipeline.delayed_then(add_columns, columns_to_add={"name": "PhoQ"})
+    pipeline.delayed_then(prepare_phoq_variants, reference_fasta=reference_fasta)
     pipeline.delayed_then(
         filter_and_clean_data,
         filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
