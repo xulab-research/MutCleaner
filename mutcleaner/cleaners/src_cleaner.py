@@ -13,12 +13,17 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    average_labels_by_name,
+    convert_data_types,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    remap_mutation_positions_by_name,
     apply_mutations_to_sequences,
     convert_to_mutation_dataset_format,
     read_dataset,
     validate_mutations,
 )
-from .src_custom_cleaner import average_src_fitness, prepare_src_scores
+from .src_custom_cleaner import SRC_REFERENCE_IDS, prepare_src_scores
 
 __all__ = [
     "SrcCleanerConfig",
@@ -106,9 +111,20 @@ def create_src_cleaner(
         prepare_src_scores,
         reference_fasta=reference_fasta,
         construct=config.construct,
-        label_column=label_column,
         score_type=config.score_type,
     )
+    annotation_column = "variant_name" if config.score_type == "fitness" else "id"
+    pipeline.delayed_then(extract_and_rename_columns, column_mapping={annotation_column: "mut_info", label_column: "label", "name": "name", "wt_seq": "wt_seq"})
+    pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
+    pipeline.delayed_then(
+        filter_and_clean_data,
+        filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither"), "mut_info": lambda annotations: annotations.str.upper().ne("WT")},
+        exclude_patterns={"mut_info": r"\*"},
+        drop_na_columns=["mut_info"],
+    )
+    first_position = 1 if config.construct == "FL" else 261
+    position_offset = -first_position if config.score_type == "fitness" else 267 - first_position
+    pipeline.delayed_then(remap_mutation_positions_by_name, position_offsets={SRC_REFERENCE_IDS[config.construct]: position_offset})
     pipeline.delayed_then(
         validate_mutations,
         mutation_column="mut_info",
@@ -116,7 +132,7 @@ def create_src_cleaner(
         num_workers=config.num_workers,
     )
     if config.score_type == "fitness":
-        pipeline.delayed_then(average_src_fitness)
+        pipeline.delayed_then(average_labels_by_name, name_columns=["name", "wt_seq", "mut_info"], label_columns="label")
     pipeline.delayed_then(
         apply_mutations_to_sequences,
         sequence_column="wt_seq",
