@@ -1,4 +1,4 @@
-"""Dataset-specific steps placing the DHFR saturation window at residues 26-28 of the full-length DHFR protein (identical to UniProt P0ABQ4)."""
+"""Dataset-specific step translating the DHFR saturation window to its amino-acid triple."""
 
 from __future__ import annotations
 
@@ -7,33 +7,15 @@ import pandas as pd
 from ..core.codon import CodonTable
 from ..core.pipeline import pipeline_step
 
-_REFERENCE = "ADL"
-DHFR_PROTEIN = "MISLIAALAVDRVIGMENAMPWNLPADLAWFKRNTLNKPVIMGRHTWESIGRPLPGRKNIILSSQPGTDDRVTWVKSVDEAIAACGDVPEIMVIGGGRVYEQFLPKAQKLYLTHIDAEVEGDTHFPDYEPDDWESVFSEFHDADAQNSHSYCFEILERR"
-SATURATION_WINDOW = slice(25, 28)
-
 
 @pipeline_step
-def prepare_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Map source rows to the reference, sequence and label columns.
+def translate_saturation_window(table: pd.DataFrame) -> pd.DataFrame:
+    """Translate the 9-nt saturation window (column ``sv_window``) to residues.
 
-    Parameters
-    ----------
-    table : pd.DataFrame
-        Source rows to standardize.
-
-    Returns
-    -------
-    pd.DataFrame
-        Standardized input rows for the remaining pipeline steps.
+    Returns the table with an ``aa_triple`` column holding the translated
+    amino-acid triple of the DHFR residues 26-28 saturation window.
     """
-    sequences = table["SV"].astype("string")
-    if not sequences.str.fullmatch("[ACGT]{9}", na=False).all():
-        raise ValueError("DHFR SV must contain nine DNA bases")
+    sv_window = table["sv_window"].astype("string")
     codon_map = CodonTable.get_standard_table().codon_map
-    amino_acids = sequences.str[:3].map(codon_map) + sequences.str[3:6].map(codon_map) + sequences.str[6:].map(codon_map)
-    valid = ~amino_acids.str.contains("*", regex=False)
-    labels = pd.to_numeric(table["m"], errors="coerce")
-    valid &= amino_acids.ne(_REFERENCE) & labels.between(-float("inf"), float("inf"), inclusive="neither")
-    means = labels.loc[valid].groupby(amino_acids.loc[valid], sort=False).mean()
-    sequences = DHFR_PROTEIN[: SATURATION_WINDOW.start] + means.index + DHFR_PROTEIN[SATURATION_WINDOW.stop:]
-    return pd.DataFrame({"name": "folA", "wt_seq": DHFR_PROTEIN, "mut_seq": sequences, "label": means.to_numpy()})
+    aa_triple = sv_window.str[:3].map(codon_map) + sv_window.str[3:6].map(codon_map) + sv_window.str[6:].map(codon_map)
+    return table.assign(aa_triple=aa_triple)
