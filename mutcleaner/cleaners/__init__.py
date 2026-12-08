@@ -15,10 +15,10 @@ from .proteingym_dms_substitutions_cleaner import (
     clean_proteingym_dms_substitutions_dataset,
     create_proteingym_dms_substitutions_cleaner,
 )
-from .dhfr_protein_cleaner import (
-    DHFRProteinCleanerConfig,
-    clean_dhfr_protein_dataset,
-    create_dhfr_protein_cleaner,
+from .protein_dhfr_cleaner import (
+    ProteinDHFRCleanerConfig,
+    create_protein_dhfr_cleaner,
+    clean_protein_dhfr_dataset,
 )
 from .hydro_cleaner import HydroCleanerConfig, clean_hydro_dataset, create_hydro_cleaner
 from .human_domainome_sup2_cleaner import (
@@ -133,9 +133,9 @@ __all__ = [
     "ProteinGymCleanerConfig",
     "create_proteingym_dms_substitutions_cleaner",
     "clean_proteingym_dms_substitutions_dataset",
-    "DHFRProteinCleanerConfig",
-    "clean_dhfr_protein_dataset",
-    "create_dhfr_protein_cleaner",
+    "ProteinDHFRCleanerConfig",
+    "create_protein_dhfr_cleaner",
+    "clean_protein_dhfr_dataset",
     "HydroCleanerConfig",
     "create_hydro_cleaner",
     "clean_hydro_dataset",
