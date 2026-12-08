@@ -11,7 +11,7 @@ from pathlib import Path
 from ..core.pipeline import pipeline_step
 from ..core.sequence import ProteinSequence, load_sequences_from_fasta
 
-__all__ = ["prepare_kras_fitness", "prepare_kras_ddg"]
+__all__ = ["prepare_kras_fitness", "read_reference"]
 
 _FITNESS_ASSAYS = {
     "BindingPCA RAF1RBD",
@@ -60,12 +60,11 @@ def sequence_from_hgvs(annotation: str, reference: str) -> str:
 @pipeline_step
 def prepare_kras_fitness(
     table: pd.DataFrame,
-    reference_fasta: str | Path,
+    reference: str,
     assay: str,
     k27_directory: str | Path | None,
 ) -> pd.DataFrame:
     """Prepare one published Table S4 binding assay or the three MAVEdb K27 blocks."""
-    reference = read_reference(reference_fasta)
     if assay == "BindingPCA DARPin K27":
         k27 = pd.concat([pd.read_csv(Path(k27_directory) / filename, usecols=["hgvs_pro", "score"]) for filename in _K27_BLOCKS], ignore_index=True)
         rows = pd.DataFrame(
@@ -84,29 +83,4 @@ def prepare_kras_fitness(
         missing_met = rows["aa_seq"].str.len().eq(len(reference) - 1)
         rows.loc[missing_met, "aa_seq"] = reference[0] + rows.loc[missing_met, "aa_seq"]
 
-    labels = pd.to_numeric(rows["nor_fitness"], errors="coerce")
-    valid = rows["aa_seq"].notna() & rows["aa_seq"].ne(reference) & ~rows["aa_seq"].str.contains("*", regex=False, na=False)
-    valid &= labels.between(-float("inf"), float("inf"), inclusive="neither")
-    means = labels.loc[valid].groupby(rows.loc[valid, "aa_seq"], sort=False).mean()
-    return pd.DataFrame({"name": "KRAS4B", "wt_seq": reference, "mut_seq": means.index, "label": means.to_numpy()})
-
-
-@pipeline_step
-def prepare_kras_ddg(table: pd.DataFrame, reference_fasta: str | Path, assay: str) -> pd.DataFrame:
-    """Build substitutions for all finite single-variant Table S5 scores."""
-    reference = read_reference(reference_fasta)
-    table = table.loc[table["assay"].eq(assay)]
-    if table.empty:
-        raise ValueError(f"Unsupported KRAS free-energy assay: {assay!r}")
-    labels = pd.to_numeric(table["mean_kcal/mol"], errors="coerce")
-    valid = table["Pos_real"].notna() & table["wt_codon"].ne(table["mt_codon"])
-    valid &= labels.between(-float("inf"), float("inf"), inclusive="neither")
-    rows = table.loc[valid]
-    return pd.DataFrame(
-        {
-            "name": "KRAS4B",
-            "wt_seq": reference,
-            "mut_info": rows["wt_codon"] + rows["Pos_real"].astype(int).astype(str) + rows["mt_codon"],
-            "label": labels.loc[valid],
-        },
-    )
+    return rows

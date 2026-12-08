@@ -13,12 +13,18 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
+    average_labels_by_name,
+    convert_data_types,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    merge_columns,
     apply_mutations_to_sequences,
     convert_to_mutation_dataset_format,
     infer_mutations_from_sequences,
     read_dataset,
 )
-from .kras_custom_cleaner import prepare_kras_ddg, prepare_kras_fitness
+from .kras_custom_cleaner import prepare_kras_fitness, read_reference
 
 __all__ = [
     "KRASCleanerConfig",
@@ -110,15 +116,38 @@ def create_kras_cleaner(
         sheet = "TableS4" if config.score_type == "fitness" else "TableS5"
         pipeline.delayed_then(read_dataset, file_format="xlsx", sheet_name=sheet)
 
+    reference = read_reference(reference_fasta)
     if config.score_type == "fitness":
         if assay == "BindingPCA DARPin K27" and k27_directory is None:
             raise ValueError("Fitness cleaning requires all three MAVEdb K27 block files")
-        pipeline.delayed_then(prepare_kras_fitness, reference_fasta=reference_fasta, assay=assay, k27_directory=k27_directory)
+        pipeline.delayed_then(prepare_kras_fitness, reference=reference, assay=assay, k27_directory=k27_directory)
+        pipeline.delayed_then(extract_and_rename_columns, column_mapping={"aa_seq": "mut_seq", "nor_fitness": "label"})
+        pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
+        pipeline.delayed_then(
+            filter_and_clean_data,
+            filters={"mut_seq": lambda sequences: sequences.ne(reference), "label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
+            exclude_patterns={"mut_seq": r"\*"},
+            drop_na_columns=["mut_seq"],
+        )
+        pipeline.delayed_then(average_labels_by_name, name_columns="mut_seq", label_columns="label")
+        pipeline.delayed_then(add_columns, columns_to_add={"name": "KRAS4B", "wt_seq": reference})
         pipeline.delayed_then(infer_mutations_from_sequences, sequence_type="protein", num_workers=config.num_workers)
         annotation_column = "inferred_mutations"
         annotation_offset = 0
     else:
-        pipeline.delayed_then(prepare_kras_ddg, reference_fasta=reference_fasta, assay=assay)
+        pipeline.delayed_then(
+            extract_and_rename_columns,
+            column_mapping={"assay": "assay", "Pos_real": "position", "wt_codon": "wt_codon", "mt_codon": "mt_codon", "mean_kcal/mol": "label"},
+        )
+        pipeline.delayed_then(convert_data_types, type_conversions={"label": float, "position": "Int64"}, optimize_memory=False)
+        pipeline.delayed_then(
+            filter_and_clean_data,
+            filters={"assay": assay, "label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
+            drop_na_columns=["position"],
+        )
+        pipeline.delayed_then(merge_columns, columns_to_merge=["wt_codon", "position", "mt_codon"], new_column_name="mut_info", separator="", drop_original=True)
+        pipeline.delayed_then(filter_and_clean_data, filters={"mut_info": lambda mutations: ~mutations.str.fullmatch(r"(.)\d+\1", na=False)})
+        pipeline.delayed_then(add_columns, columns_to_add={"name": "KRAS4B", "wt_seq": reference})
         pipeline.delayed_then(
             apply_mutations_to_sequences,
             sequence_column="wt_seq",
