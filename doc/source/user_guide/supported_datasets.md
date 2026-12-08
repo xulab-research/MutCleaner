@@ -932,17 +932,63 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.ProteinHumanMyoglobinCleanerConfig` for details.
 
-## CLADE PhoQ fitness
+## PhoQ Dataset
 
-Use `Input/PhoQ.xlsx` from [CLADE](https://github.com/WeilabMSU/CLADE), published with [Qiu et al.](https://doi.org/10.1038/s43588-021-00168-y), and the matching [UniProt P23837](https://www.uniprot.org/uniprotkb/P23837/entry) FASTA. The label is the workbook's `Fitness` divided by the measured wild-type value. The wild-type row serves as the denominator.
+### Basic Usage
+
+Place `PhoQ.xlsx` from [CLADE](https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx) (originally measured by [Podgornaia and Laub](https://www.science.org/doi/10.1126/science.1257360)) and the matching full-length 486-aa *E. coli* K-12 PhoQ reference FASTA ([UniProt P23837](https://www.uniprot.org/uniprotkb/P23837/entry)) in `raw_dataset/PhoQ_Dataset/`, and run the example from the directory containing `raw_dataset/`. The cleaner expands the four mutated interface positions (`A284`, `V285`, `S288`, `T289`; zero-based indices `283`, `284`, `287`, `288`), removes the wild-type `AVST` row, and divides the workbook's high-Mg²⁺ FACS enrichment `Fitness` by the measured wild-type value (`WT = 1`).
 
 ```python
-from mutcleaner.cleaners import clean_phoq_dataset, create_phoq_cleaner
+import multiprocessing
+from pathlib import Path
 
-pipeline = create_phoq_cleaner("PhoQ.xlsx", reference_fasta="P23837.fasta")
-pipeline, dataset = clean_phoq_dataset(pipeline)
-dataset.save("cleaned_dataset/phoq", save_type="mutcleaner")
+import mutcleaner
+
+
+def main():
+    # File settings
+    dataset_filepath = Path("raw_dataset/PhoQ_Dataset/PhoQ.xlsx")
+    reference_fasta = Path("raw_dataset/PhoQ_Dataset/P23837.fasta")
+    artifact_dir = Path("logs/PhoQ_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    phoq_cleaning_pipeline = mutcleaner.cleaners.create_phoq_cleaner(dataset_filepath, config=None, reference_fasta=reference_fasta)
+    phoq_cleaning_pipeline, phoq_dataset = mutcleaner.cleaners.clean_phoq_dataset(phoq_cleaning_pipeline)
+
+    # Save data
+    phoq_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1126/science.1257360",
+        "source_url": "https://www.science.org/doi/10.1126/science.1257360",
+        "source_data_url": "https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx",
+        "source_table": "PhoQ.xlsx",
+        "source_column": "Fitness",
+        "reference_scope": "Full 486-aa E. coli K-12 PhoQ sensor histidine kinase",
+        "reference_accession": "UniProt P23837",
+        "source_residue_positions": [284, 285, 288, 289],
+        "measured_property": "Activity",
+        "measurement_type": "High-Mg2+ FACS enrichment ratio divided by the measured wild-type value (WT = 1)",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "High-Mg2+ FACS enrichment of PmgrB-yfp reporter cells in the wild-type activity gate"
+    })
+    phoq_dataset.save("cleaned_dataset/cleaned_PhoQ_Dataset", save_type="mutcleaner")
+    phoq_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in phoq_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    main()
 ```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.PhoQCleanerConfig` for details.
 
 ## CTXM Epistasis Dataset
 

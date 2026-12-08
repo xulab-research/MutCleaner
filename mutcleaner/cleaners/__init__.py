@@ -88,8 +88,8 @@ from .chitosanase_dtm_cleaner import (
 )
 from .phoq_cleaner import (
     PhoQCleanerConfig,
-    clean_phoq_dataset,
     create_phoq_cleaner,
+    clean_phoq_dataset
 )
 from .mgnify_ddg_cleaner import (
     MGnifyddGCleanerConfig,
@@ -184,8 +184,8 @@ __all__ = [
     "create_rbd_antibody_cleaner",
     "clean_rbd_antibody_dataset",
     "PhoQCleanerConfig",
-    "clean_phoq_dataset",
     "create_phoq_cleaner",
+    "clean_phoq_dataset",
     "MGnifyddGCleanerConfig",
     "create_mgnify_ddg_cleaner",
     "clean_mgnify_ddg_dataset",
