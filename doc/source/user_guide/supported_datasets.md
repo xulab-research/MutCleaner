@@ -1350,17 +1350,62 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.CodoncDNAProteolysisCleanerConfig` for details.
 
-## DHFR codon fitness
+## Codon DHFR Dataset
 
-Use `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860). The cleaner keeps the original `m` label for each non-stop variant and omits the exact wild-type row. The experiment edited chromosomal `folA` at DHFR residues 26–28. Each exported sequence is the full-length chromosomal folA coding sequence (NC_000913.3:49823-50299, identical to UniProt P0ABQ4 / GenBank NP_414590) with the source 9-nucleotide segment placed at nucleotides 76–84. Zero-based codon indices 25–27 correspond to DHFR residues 26–28.
+### Basic Usage
+
+Place `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860), in `raw_dataset/DHFR_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner keeps the original `m` label for each non-stop variant and omits the exact wild-type row. Each exported sequence is the full-length 477-nt chromosomal `folA` coding sequence (`NC_000913.3:49823-50299`, translates to UniProt `P0ABQ4` / RefSeq `NP_414590.1`) with the 9-nucleotide saturation window placed at nucleotides 76–84 (zero-based codon indices 25–27, corresponding to DHFR residues 26–28).
 
 ```python
-from mutcleaner.cleaners import clean_dhfr_codon_dataset, create_dhfr_codon_cleaner
+import multiprocessing
+from pathlib import Path
 
-pipeline = create_dhfr_codon_cleaner("fitness_data_wt.csv")
-pipeline, dataset = clean_dhfr_codon_dataset(pipeline)
-dataset.save("cleaned_dataset/dhfr_codon", save_type="mutcleaner")
+import mutcleaner
+
+
+def main():
+    # File settings
+    dataset_filepath = Path("raw_dataset/DHFR_Dataset/fitness_data_wt.csv")
+    artifact_dir = Path("logs/Codon_DHFR_Dataset")
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    codon_dhfr_cleaning_pipeline = mutcleaner.cleaners.create_codon_dhfr_cleaner(dataset_filepath, config=None)
+    codon_dhfr_cleaning_pipeline, codon_dhfr_dataset = mutcleaner.cleaners.clean_codon_dhfr_dataset(codon_dhfr_cleaning_pipeline)
+
+    # Save data
+    codon_dhfr_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1126/science.adh3860",
+        "source_url": "https://doi.org/10.1126/science.adh3860",
+        "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
+        "source_table": "fitness_data_wt.csv",
+        "source_column": "m",
+        "reference_scope": "Full 477-nt chromosomal folA coding sequence",
+        "reference_accession": "NC_000913.3:49823-50299 (translates to UniProt P0ABQ4 / RefSeq NP_414590.1)",
+        "source_residue_range": [26, 28],
+        "measured_property": "Organismal Fitness",
+        "measurement_type": "Relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression",
+        "label_unit": "per generation",
+        "label_direction": "higher_is_more",
+        "assay": "Pooled competitive growth selection under trimethoprim (0.4 µg/mL)"
+    })
+    codon_dhfr_dataset.save("cleaned_dataset/cleaned_Codon_DHFR_Dataset", save_type="mutcleaner")
+    codon_dhfr_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in codon_dhfr_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+
+
+if __name__ == "__main__":
+    multiprocessing.freeze_support()
+    main()
 ```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.CodonDHFRCleanerConfig` for details.
 
 ## Codon DMS Substitutions Dataset
 
