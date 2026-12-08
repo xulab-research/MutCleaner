@@ -709,59 +709,98 @@ See {py:class}`mutcleaner.cleaners.ParD3ThreeSiteCleanerConfig` for details.
 
 ### Basic Usage
 
-Of the 160,000 amino acid combinations without a stop codon, the authors
-experimentally quantified 159,129 and imputed fitness scores for the
-remaining 871 using k-nearest neighbors.
-The cleaned label is the variant's normalized growth fitness minus that of
-the experimental parent (Tm9D8*, abbreviated VFVS). Positive values indicate
-higher growth fitness than the parent.
+[Johnston et al.](https://doi.org/10.1073/pnas.2400439121) measured one 4-site combinatorial library (`four-site`, positions 183/184/227/228; 159,129 experimentally quantified non-stop variants) and nine 3-site combinatorial libraries (`LibA`–`LibI`) on the 397-residue `pBAD24-Tm9D8*` growth-assay construct (including its C-terminal `LEHHHHHH` tag; SI Appendix, Table S3). Raw `*_simplified_AA_data.csv` tables are published in [CaltechDATA](https://doi.org/10.22002/h5rah-5z170) (`data/figure_data/4-site_merged_replicates/20230827/four-site_simplified_AA_data.csv` and `data/figure_data/3-site_merged_replicates/Lib*/20230926/Lib*_simplified_AA_data.csv`).
 
-The following example shows the complete workflow for downloading, cleaning,
-saving the cleaned TrpB Epistasis dataset, and exporting the
-cleaning artifacts:
+Place the ten `*_simplified_AA_data.csv` files in `raw_dataset/TrpB_Epistasis_Dataset/`. Each library is cleaned independently with its corresponding zero-based residue `positions` passed through `config`: stop-codon variants are excluded, and each variant's label is its normalized growth fitness minus the library-specific measured parent (`Tm9D8*`) fitness (positive values indicate higher growth fitness than the parent).
+
+The following example shows the complete workflow for cleaning all ten TrpB libraries, saving each cleaned dataset, and exporting the cleaning artifacts:
 ```python
 import pickle
 from pathlib import Path
 
 import mutcleaner
 
+TRPB_LIBRARIES = {
+    "four-site": {
+        "filename": "four-site_simplified_AA_data.csv",
+        "positions": {"AA1": ("V", 182), "AA2": ("F", 183), "AA3": ("V", 226), "AA4": ("S", 227)}
+    },
+    "LibA": {
+        "filename": "LibA_simplified_AA_data.csv",
+        "positions": {"AA1": ("A", 103), "AA2": ("E", 104), "AA3": ("T", 105)}
+    },
+    "LibB": {
+        "filename": "LibB_simplified_AA_data.csv",
+        "positions": {"AA1": ("E", 104), "AA2": ("T", 105), "AA3": ("G", 106)}
+    },
+    "LibC": {
+        "filename": "LibC_simplified_AA_data.csv",
+        "positions": {"AA1": ("T", 105), "AA2": ("G", 106), "AA3": ("A", 107)}
+    },
+    "LibD": {
+        "filename": "LibD_simplified_AA_data.csv",
+        "positions": {"AA1": ("T", 116), "AA2": ("A", 117), "AA3": ("A", 118)}
+    },
+    "LibE": {
+        "filename": "LibE_simplified_AA_data.csv",
+        "positions": {"AA1": ("F", 183), "AA2": ("G", 184), "AA3": ("S", 185)}
+    },
+    "LibF": {
+        "filename": "LibF_simplified_AA_data.csv",
+        "positions": {"AA1": ("L", 161), "AA2": ("I", 165), "AA3": ("Y", 300)}
+    },
+    "LibG": {
+        "filename": "LibG_simplified_AA_data.csv",
+        "positions": {"AA1": ("V", 226), "AA2": ("S", 227), "AA3": ("Y", 300)}
+    },
+    "LibH": {
+        "filename": "LibH_simplified_AA_data.csv",
+        "positions": {"AA1": ("S", 227), "AA2": ("G", 229), "AA3": ("S", 230)}
+    },
+    "LibI": {
+        "filename": "LibI_simplified_AA_data.csv",
+        "positions": {"AA1": ("Y", 181), "AA2": ("V", 182), "AA3": ("F", 183)}
+    }
+}
+
 
 def main():
-    # Prepare data
-    dataset_filepath = Path("raw_dataset/TrpB_Epistasis_Dataset/TrpB_Epistasis_Dataset.csv")
-    if not dataset_filepath.is_file():
-        mutcleaner.download_trpb_source_file(str(dataset_filepath.parent), overwrite=False)
+    raw_dir = Path("raw_dataset/TrpB_Epistasis_Dataset")
 
-    # File settings
-    artifact_path = Path("logs/TrpB_Epistasis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/TrpB_Epistasis_Dataset")
+    for sub_name, spec in TRPB_LIBRARIES.items():
+        # File settings
+        dataset_filepath = raw_dir / spec["filename"]
+        artifact_csv_dir = Path("logs/TrpB_Epistasis_Dataset") / sub_name
+        artifact_path = artifact_csv_dir / "artifacts.pkl"
+        output_dir = Path("cleaned_dataset/cleaned_TrpB_Epistasis_Dataset") / sub_name
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+        artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    # Clean data
-    trpb_cleaning_pipeline = mutcleaner.cleaners.create_trpb_cleaner(dataset_filepath, config=None)
-    trpb_cleaning_pipeline, trpb_dataset = mutcleaner.cleaners.clean_trpb_dataset(trpb_cleaning_pipeline)
+        # Clean data
+        config = {"positions": spec["positions"], "pipeline_name": f"TrpB {sub_name} Cleaning Pipeline"}
+        trpb_cleaning_pipeline = mutcleaner.cleaners.create_trpb_cleaner(dataset_filepath, config=config)
+        trpb_cleaning_pipeline, trpb_dataset = mutcleaner.cleaners.clean_trpb_dataset(trpb_cleaning_pipeline)
 
-    # Save data
-    trpb_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1073/pnas.2400439121",
-        "source_url": "https://www.pnas.org/doi/10.1073/pnas.2400439121",
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "Normalized growth fitness difference (variant minus parent)",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Pooled-culture enrichment assay"
-    })
-    trpb_dataset.save("cleaned_dataset/cleaned_TrpB_Epistasis_Dataset", save_type="mutcleaner")
-    trpb_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+        # Save data
+        trpb_dataset.metadata.update({
+            "mutcleaner_version": mutcleaner.__version__,
+            "source_doi": "10.1073/pnas.2400439121",
+            "source_url": "https://www.pnas.org/doi/10.1073/pnas.2400439121",
+            "measured_property": "Organismal Fitness",
+            "measurement_type": "Normalized growth fitness difference (variant minus library-specific parent)",
+            "label_unit": "dimensionless",
+            "label_direction": "higher_is_more",
+            "assay": "Pooled-culture enrichment assay"
+        })
+        trpb_dataset.save(output_dir, save_type="mutcleaner")
+        trpb_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # open the pickle file and read the object
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
+        # Export artifacts as CSV
+        with open(artifact_path, "rb") as file:
+            artifacts = pickle.load(file)
 
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
+        for artifact_name, artifact_df in artifacts.items():
+            artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
 
 
 if __name__ == "__main__":
@@ -774,18 +813,6 @@ if __name__ == "__main__":
 ### Advanced Settings
 
 See {py:class}`mutcleaner.cleaners.TrpBCleanerConfig` for details.
-
-## TrpB three-site libraries
-
-[Johnston et al.](https://doi.org/10.1073/pnas.2400439121) published the nine libraries in [CaltechDATA](https://doi.org/10.22002/h5rah-5z170). Pass the extracted `figure_data/3-site_merged_replicates` directory or a CSV with `lib`, `AAs`, and `fitness` columns. The cleaner uses the 397-residue Tm9D8* growth-assay construct from Supplementary Table S3, including its C-terminal tag, excludes stop variants, and subtracts the measured parent fitness separately for each library.
-
-```python
-from mutcleaner.cleaners import clean_trpb_3site_dataset, create_trpb_3site_cleaner
-
-pipeline = create_trpb_3site_cleaner("figure_data/3-site_merged_replicates")
-pipeline, dataset = clean_trpb_3site_dataset(pipeline)
-dataset.save("cleaned_dataset/trpb_3site", save_type="mutcleaner")
-```
 
 ## Protein Human Myoglobin Epistasis Dataset
 

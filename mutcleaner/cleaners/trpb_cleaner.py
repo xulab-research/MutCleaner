@@ -1,4 +1,4 @@
-# mutcleaner/cleaners/TrpB_cleaner.py
+# mutcleaner/cleaners/trpb_cleaner.py
 from __future__ import annotations
 
 import logging
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 __all__ = [
     "TrpBCleanerConfig",
     "create_trpb_cleaner",
-    "clean_trpb_dataset",
+    "clean_trpb_dataset"
 ]
 
 
@@ -45,164 +45,201 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class TrpBCleanerConfig(BaseCleanerConfig):
-    """
-    Configuration class for TrpB dataset cleaner.
-    Inherits from BaseCleanerConfig and adds TrpB-specific configuration options.
-    Simply run `mutcleaner.download_trpb_source_file()` to download the dataset.
+    """Configuration class for TrpB 4-site and 3-site dataset cleaners.
 
-    Alternatively, the raw TrpB file can be obtained from:
+    Inherits from ``BaseCleanerConfig`` and adds TrpB-specific configuration
+    options for the Johnston et al. (2024) Tm9D8* combinatorial libraries.
 
-    - Hugging Face: https://huggingface.co/datasets/xulab-research/MutCleaner/blob/main/TrpB_Epistasis_Dataset/TrpB_Epistasis_Dataset.csv
+    Raw source files can be obtained from CaltechDATA
+    (https://doi.org/10.22002/h5rah-5z170) or, for the 4-site dataset, via
+    ``mutcleaner.download_trpb_source_file()``.
 
     Attributes
     ----------
+    positions : Dict[str, Tuple[str, int]]
+        Mapping from amino acid columns (e.g. ``AA1``-``AA4`` or ``AA1``-``AA3``)
+        to ``(parent_aa, zero_based_position)`` pairs on ``wt_sequence``.
     column_mapping : Dict[str, str]
-        Mapping from source to target column names
-    filters : Dict[str, Any]
-        Filter conditions for data cleaning
+        Mapping from source to target column names.
+    filters : Dict[str, Callable]
+        Filter conditions for data cleaning.
     type_conversions : Dict[str, str]
-        Data type conversion specifications
-    validation_workers : int
-        Number of workers for mutation validation
-    infer_wt_workers : int
-        Number of workers for wildtype sequence inference
+        Data type conversion specifications.
+    wt_sequence : str
+        397-residue Tm9D8* growth-assay parent sequence including its C-terminal
+        ``LEHHHHHH`` tag (SI Appendix, Table S3).
+    num_workers : int
+        Number of workers for parallel mutation validation and sequence building.
     label_columns : List[str]
-        List of score columns to process
+        List of score columns to process.
     primary_label_column : str
-        Primary score column for the dataset
+        Primary score column for the dataset.
+    pipeline_name : str
+        Name of the cleaning pipeline.
     """
+
+    # Target residue positions (column -> (parent_aa, 0-based index)); defaults to the 4-site library
+    positions: Dict[str, Tuple[str, int]] = field(
+        default_factory=lambda: {
+            "AA1": ("V", 182),
+            "AA2": ("F", 183),
+            "AA3": ("V", 226),
+            "AA4": ("S", 227)
+        }
+    )
 
     # Column mapping configuration
     column_mapping: Dict[str, str] = field(
         default_factory=lambda: {
             "mutation_name": "mut_info",
-            "fitness": "label",
+            "fitness": "label"
         }
     )
 
-    # Data filtering configuration - no specific filters needed for TrpB
-    filters: Dict[str, Callable] = field(default_factory=lambda: {"label": lambda s: pd.to_numeric(s, errors="coerce").notna()})
+    # Data filtering configuration
+    filters: Dict[str, Callable] = field(
+        default_factory=lambda: {
+            "label": lambda s: pd.to_numeric(s, errors="coerce").between(-float("inf"), float("inf"), inclusive="neither")
+        }
+    )
 
     # Type conversion configuration
     type_conversions: Dict[str, str] = field(default_factory=lambda: {"label": "float"})
 
-    # Obtained from article
+    # 397-residue Tm9D8* growth-assay construct (pBAD24-Tm9D8*, SI Appendix Table S3)
     wt_sequence: str = "MKGYFGPYGGQYVPEILMGALEELEAAYEGIMKDESFWKEFNDLLRDYAGRPTPLYFARRLSEKYGARVYLKREDLLHTGAHKINNAIGQVLLAKLMGKTRIIAETGAGQHGVATATAAALFGMECVIYMGEEDTIRQKLNVERMKLLGAKVVPVKSGSRTLKDAIDEALRDWITNLQTTYYVFGSVVGPHPYPIIVRNFQKVIGEETKKQIPEKEGRLPDYIVACVSGGSNAAGIFYPFIDSGVKLIGVEAGGEGLETGKHAASLLKGKIGYLHGSKTFVLQDDWGQVQVSHSVSAGLDYSGVGPEHAYWRETGKVLYDAVTDEEALDAFIELSRLEGIIPALESSHALAYLKKINIKGKVVVVNLSGRGDKDLESVLNHPYVRERIRLEHHHHHH"
 
-    # workers configuration
+    # Parallel worker configuration
     num_workers: int = 16
 
     # Score columns configuration
     label_columns: List[str] = field(default_factory=lambda: ["label"])
+
+    # Primary score column
     primary_label_column: str = "label"
 
     # Override default pipeline name
     pipeline_name: str = "TrpB Cleaning Pipeline"
 
     def validate(self) -> None:
-        """Validate TrpB-specific configuration parameters
+        """Validate TrpB-specific configuration parameters.
 
         Raises
         ------
         ValueError
-            If configuration is invalid
+            If configuration parameters or residue positions are invalid.
         """
-        # Call parent validation
         super().validate()
 
-        # Validate score columns
         if not self.label_columns:
             raise ValueError("label_columns cannot be empty")
 
         if self.primary_label_column not in self.label_columns:
             raise ValueError(f"primary_label_column '{self.primary_label_column}' must be in label_columns {self.label_columns}")
 
-        # Validate column mapping
         required_mappings = {"mutation_name", "fitness"}
         missing = required_mappings - set(self.column_mapping.keys())
         if missing:
             raise ValueError(f"Missing required column mappings: {missing}")
 
+        if not self.positions:
+            raise ValueError("positions cannot be empty")
 
-def create_trpb_cleaner(
-    dataset_or_path: Union[str, Path],
-    config: Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
-    """Create TrpB dataset cleaning pipeline
+        for col, (wt_aa, pos) in self.positions.items():
+            if pos < 0 or pos >= len(self.wt_sequence):
+                raise ValueError(f"Position {pos} for column '{col}' is out of range for wt_sequence (len={len(self.wt_sequence)})")
+            if self.wt_sequence[pos] != wt_aa:
+                raise ValueError(f"Wild-type amino acid mismatch at position {pos} for column '{col}': expected '{self.wt_sequence[pos]}', got '{wt_aa}'")
+
+    def merge(self, partial_config: Dict[str, Any]) -> TrpBCleanerConfig:
+        """Merge partial configuration, replacing ``positions`` wholesale when provided."""
+        if "positions" not in partial_config:
+            return super().merge(partial_config)
+        without_positions = {k: v for k, v in partial_config.items() if k != "positions"}
+        merged = super().merge({**without_positions, "validate_config": False})
+        merged.positions = dict(partial_config["positions"])
+        merged.validate_config = partial_config.get("validate_config", self.validate_config)
+        if merged.validate_config:
+            merged.validate()
+        return merged
+
+
+def create_trpb_cleaner(dataset_or_path: Union[pd.DataFrame, str, Path], config: Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
+    """Create TrpB dataset cleaning pipeline.
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to TrpB dataset.
-    config : Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]]
+    dataset_or_path : Union[pd.DataFrame, str, Path]
+        Raw dataset DataFrame or file path to a TrpB combinatorial library CSV.
+    config : Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]], default=None
         Configuration for the cleaning pipeline. Can be:
-        - TrpBCleanerConfig object
-        - Dictionary with configuration parameters (merged with defaults)
+        - ``TrpBCleanerConfig`` object
+        - Dictionary with configuration parameters (merged with defaults, e.g.
+          custom ``positions`` for a 3-site library)
         - Path to JSON configuration file (str or Path)
-        - None (uses default configuration)
+        - ``None`` (uses default 4-site configuration)
 
     Returns
     -------
     Pipeline
-        Pipeline: The cleaning pipeline used
+        The configured cleaning pipeline.
 
     Raises
     ------
     TypeError
-        If config has invalid type
+        If ``dataset_or_path`` or ``config`` has an invalid type.
     ValueError
-        If configuration validation fails
+        If configuration validation fails.
     """
-
-    # Handle configuration parameter
     if config is None:
         final_config = TrpBCleanerConfig()
     elif isinstance(config, TrpBCleanerConfig):
         final_config = config
     elif isinstance(config, dict):
-        # Partial configuration - merge with defaults
-        default_config = TrpBCleanerConfig()
-        final_config = default_config.merge(config)
+        final_config = TrpBCleanerConfig().merge(config)
     elif isinstance(config, (str, Path)):
-        # Load from file
         final_config = TrpBCleanerConfig.from_json(config)
     else:
         raise TypeError(f"config must be TrpBCleanerConfig, dict, str, Path or None, got {type(config)}")
 
-    # Log configuration summary
-    logger.info(f"TrpB dataset will cleaning with pipeline: {final_config.pipeline_name}")
+    logger.info(f"TrpB dataset will clean with pipeline: {final_config.pipeline_name}")
     logger.debug(f"Configuration:\n{final_config.get_summary()}")
 
     try:
-        # Create pipeline
         pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
 
-        # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
                 standardize_trpb_mutation_dataset,
+                positions=final_config.positions
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
-            .delayed_then(filter_and_clean_data, filters=final_config.filters)
-            .delayed_then(convert_data_types, type_conversions=final_config.type_conversions)
+            .delayed_then(
+                filter_and_clean_data,
+                filters=final_config.filters
+            )
+            .delayed_then(
+                convert_data_types,
+                type_conversions=final_config.type_conversions
+            )
             .delayed_then(
                 add_columns,
-                columns_to_add={"name": "TrpB", "wt_seq": final_config.wt_sequence},
+                columns_to_add={"name": "TrpB", "wt_seq": final_config.wt_sequence}
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mutation_name", "mutation_name"),
                 offset=0,
                 num_workers=final_config.num_workers,
-                exclude_patterns=["WT"],
+                exclude_patterns=["WT"]
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=final_config.column_mapping.get("mutation_name", "mutation_name"),
-                label_columns=final_config.label_columns,
+                label_columns=final_config.label_columns
             )
             .delayed_then(
                 subtract_labels_by_wt,
@@ -220,7 +257,7 @@ def create_trpb_cleaner(
                 sequence_column="wt_seq",
                 mutation_column=final_config.column_mapping.get("mutation_name", "mutation_name"),
                 offset=0,
-                num_workers=final_config.num_workers,
+                num_workers=final_config.num_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -229,11 +266,10 @@ def create_trpb_cleaner(
                 sequence_column="wt_seq",
                 mutated_sequence_column="mut_seq",
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
 
-        # Create pipeline based on dataset_or_path type
         if isinstance(dataset_or_path, (str, Path)):
             pipeline.add_delayed_step(read_dataset, 0)
         elif not isinstance(dataset_or_path, pd.DataFrame):
@@ -246,50 +282,29 @@ def create_trpb_cleaner(
         raise RuntimeError(f"Error in creating TrpB cleaning pipeline: {str(e)}")
 
 
-def clean_trpb_dataset(
-    pipeline: Pipeline,
-) -> Tuple[Pipeline, MutationDataset]:
-    """Clean TrpB dataset using configurable pipeline
+def clean_trpb_dataset(pipeline: Pipeline) -> Tuple[Pipeline, MutationDataset]:
+    """Clean TrpB dataset using configurable pipeline.
 
     Parameters
     ----------
     pipeline : Pipeline
-        TrpB dataset cleaning pipeline
+        TrpB dataset cleaning pipeline.
 
     Returns
     -------
     Tuple[Pipeline, MutationDataset]
-        - Pipeline: The cleaned pipeline
-        - MutationDataset: The cleaned TrpB dataset
-
-    Examples
-    --------
-    >>> pipeline = create_TrpB_cleaner(df)  # df is raw TrpB dataset file
-    Use default configuration:
-
-    >>> pipeline, dataset = clean_TrpB_dataset(pipeline)
-
-    Use partial configuration:
-
-    >>> pipeline, dataset = clean_TrpB_dataset(df, config={
-    ...     "validate_mut_workers": 8,
-    ... })
-
-    Load configuration from file:
-
-    >>> pipeline, dataset = clean_TrpB_dataset(df, config="config.json")
+        - Pipeline: The executed pipeline.
+        - MutationDataset: The cleaned TrpB dataset.
     """
     try:
-        # Run pipeline
         pipeline.execute()
 
-        # Extract results
-        TrpB_dataset_df, TrpB_ref_seq = pipeline.data
-        TrpB_dataset = MutationDataset.from_dataframe(TrpB_dataset_df, TrpB_ref_seq)
+        trpb_dataset_df, trpb_ref_seq = pipeline.data
+        trpb_dataset = MutationDataset.from_dataframe(trpb_dataset_df, trpb_ref_seq)
 
-        logger.info(f"Successfully cleaned TrpB dataset: {len(TrpB_dataset_df)} mutations from {len(TrpB_ref_seq)} proteins")
+        logger.info(f"Successfully cleaned TrpB dataset: {len(trpb_dataset_df)} mutations from {len(trpb_ref_seq)} proteins")
 
-        return pipeline, TrpB_dataset
+        return pipeline, trpb_dataset
     except Exception as e:
         logger.error(f"Error in running TrpB dataset cleaning pipeline: {str(e)}")
         raise RuntimeError(f"Error in running TrpB dataset cleaning pipeline: {str(e)}")

@@ -1,17 +1,16 @@
 # mutcleaner/cleaners/trpb_custom_cleaners.py
-
 from __future__ import annotations
 
-import pandas as pd
-
 from typing import TYPE_CHECKING
+
+import pandas as pd
 
 from ..core.pipeline import pipeline_step
 
 if TYPE_CHECKING:
-    from typing import List
+    from typing import Dict, List, Tuple
 
-__all__ = ["standardize_trpb_mutation"]
+__all__ = ["standardize_trpb_mutation_dataset"]
 
 
 def __dir__() -> List[str]:
@@ -19,43 +18,32 @@ def __dir__() -> List[str]:
 
 
 @pipeline_step
-def standardize_trpb_mutation_dataset(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Standardize TrpB mutation information into unified mutation format.
+def standardize_trpb_mutation_dataset(df: pd.DataFrame, positions: Dict[str, Tuple[str, int]]) -> pd.DataFrame:
+    """Standardize TrpB amino acid columns into a unified mutation string column.
 
     Parameters
     ----------
     df : pandas.DataFrame
-        Raw TrpB mutation dataset containing amino acid states in
-        columns AA1-AA4.
+        Raw TrpB mutation dataset containing amino acid state columns listed in
+        ``positions`` (for example, ``AA1``-``AA4`` for the 4-site library or
+        ``AA1``-``AA3`` for a 3-site library).
+    positions : Dict[str, Tuple[str, int]]
+        Mapping from each amino acid column name to its ``(wt_aa, pos)`` pair,
+        where ``pos`` is the zero-based residue index in the Tm9D8* reference
+        sequence.
 
     Returns
     -------
     pandas.DataFrame
-        DataFrame with standardized mutation_name column and removed
-        stop/WT mutations.
+        Copy of ``df`` with a ``mutation_name`` column containing comma-separated
+        zero-based substitutions or ``"WT"`` when all targeted sites match the
+        parent sequence.
     """
     df = df.copy()
-
-    positions = {
-        "AA1": ("V", 182),
-        "AA2": ("F", 183),
-        "AA3": ("V", 226),
-        "AA4": ("S", 227),
-    }
-
-    def build_mutation(row):
-        mutations = []
-
-        for col, (wt, pos) in positions.items():
-            mut = row[col]
-
-            if mut != wt:
-                mutations.append(f"{wt}{pos}{mut}")
-
-        return ",".join(mutations) if mutations else "WT"
-
-    df["mutation_name"] = df.apply(build_mutation, axis=1)
-
-    df = df.dropna(subset=["mutation_name"])
+    columns = list(positions)
+    specs = [positions[col] for col in columns]
+    df["mutation_name"] = [
+        ",".join(f"{wt}{pos}{mut}" for mut, (wt, pos) in zip(values, specs) if mut != wt) or "WT"
+        for values in zip(*(df[col].tolist() for col in columns))
+    ]
     return df

@@ -56,11 +56,6 @@ from .trpb_cleaner import (
     clean_trpb_dataset,
     create_trpb_cleaner,
 )
-from .trpb_3site_cleaner import (
-    TrpB3SiteCleanerConfig,
-    clean_trpb_3site_dataset,
-    create_trpb_3site_cleaner,
-)
 from .ctxm_cleaner import (
     CTXMCleanerConfig,
     clean_ctxm_dataset,
@@ -160,9 +155,6 @@ __all__ = [
     "TrpBCleanerConfig",
     "create_trpb_cleaner",
     "clean_trpb_dataset",
-    "TrpB3SiteCleanerConfig",
-    "clean_trpb_3site_dataset",
-    "create_trpb_3site_cleaner",
     "CTXMCleanerConfig",
     "create_ctxm_cleaner",
     "clean_ctxm_dataset",
