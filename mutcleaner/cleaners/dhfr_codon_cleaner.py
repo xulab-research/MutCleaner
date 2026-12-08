@@ -13,18 +13,36 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
+    convert_data_types,
     convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
     filter_and_clean_data,
     infer_mutations_from_sequences,
+    merge_columns,
     read_dataset,
 )
-from .dhfr_codon_custom_cleaner import prepare_table
 
 __all__ = [
     "DHFRCodonCleanerConfig",
     "create_dhfr_codon_cleaner",
     "clean_dhfr_codon_dataset",
 ]
+
+
+FOLA_CDS = "ATGATCAGTCTGATTGCGGCGTTAGCGGTAGATCGCGTTATCGGCATGGAAAACGCCATGCCGTGGAACCTGCCTGCCGATCTCGCCTGGTTTAAACGCAACACCTTAAATAAACCCGTGATTATGGGCCGCCATACCTGGGAATCAATCGGTCGTCCGTTGCCAGGACGCAAAAATATTATCCTCAGCAGTCAACCGGGTACGGACGATCGCGTAACGTGGGTGAAGTCGGTGGATGAAGCCATCGCGGCGTGTGGTGACGTACCAGAAATCATGGTGATTGGCGGCGGTCGCGTTTATGAACAGTTCTTGCCAAAAGCGCAAAAACTGTATCTGACGCATATCGACGCAGAAGTGGAAGGCGACACCCATTTCCCGGATTACGAGCCGGATGACTGGGAATCGGTATTCAGCGAATTCCACGATGCTGATGCGCAGAACTCTCACAGCTATTGCTTTGAGATTCTGGAGCGGCGG"
+WT_WINDOW = "GCCGATCTC"
+STOP_CODONS = frozenset({"TAA", "TAG", "TGA"})
+
+
+def keep_saturation_window(sv_window: pd.Series) -> pd.Series:
+    """Keep rows that are neither the wild-type window nor a stop codon."""
+    stops = (
+        sv_window.str[0:3].isin(STOP_CODONS)
+        | sv_window.str[3:6].isin(STOP_CODONS)
+        | sv_window.str[6:9].isin(STOP_CODONS)
+    )
+    return sv_window.ne(WT_WINDOW) & ~stops
 
 
 @dataclass
@@ -68,10 +86,22 @@ def create_dhfr_codon_cleaner(
     if isinstance(dataset_or_path, (str, Path)):
         pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
 
-    pipeline.delayed_then(prepare_table)
+    pipeline.delayed_then(extract_and_rename_columns, column_mapping={"SV": "sv_window", "m": "label"})
+    pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
     pipeline.delayed_then(
         filter_and_clean_data,
-        filters={"label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")},
+        filters={
+            "sv_window": keep_saturation_window,
+            "label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither"),
+        },
+    )
+    pipeline.delayed_then(add_columns, columns_to_add={"name": "folA", "wt_seq": FOLA_CDS, "cds_prefix": FOLA_CDS[:75], "cds_suffix": FOLA_CDS[84:]})
+    pipeline.delayed_then(
+        merge_columns,
+        columns_to_merge=["cds_prefix", "sv_window", "cds_suffix"],
+        new_column_name="mut_seq",
+        separator="",
+        drop_original=True,
     )
     pipeline.delayed_then(infer_mutations_from_sequences, sequence_type="dna", num_workers=config.num_workers)
     pipeline.delayed_then(
