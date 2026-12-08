@@ -21,6 +21,7 @@ from .core import (
 
 from .cleaners import (
     basic_cleaners,
+    tev_protease_cleaner,
     rbd_antibody_cleaner,
     crx_cleaner,
     cdna_proteolysis_cleaner,
@@ -82,6 +83,7 @@ __all__ = [
     "multiout_step",
     "create_pipeline",
     "basic_cleaners",
+    "tev_protease_cleaner",
     "rbd_antibody_cleaner",
     "crx_cleaner",
     "cdna_proteolysis_cleaner",
