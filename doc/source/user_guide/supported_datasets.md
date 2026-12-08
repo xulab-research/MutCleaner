@@ -932,6 +932,18 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.ProteinHumanMyoglobinCleanerConfig` for details.
 
+## CLADE PhoQ fitness
+
+Use `Input/PhoQ.xlsx` from [CLADE](https://github.com/WeilabMSU/CLADE), published with [Qiu et al.](https://doi.org/10.1038/s43588-021-00168-y), and the matching [UniProt P23837](https://www.uniprot.org/uniprotkb/P23837/entry) FASTA. The label is the workbook's `Fitness` divided by the measured wild-type value. The wild-type row serves as the denominator.
+
+```python
+from mutcleaner.cleaners import clean_phoq_dataset, create_phoq_cleaner
+
+pipeline = create_phoq_cleaner("PhoQ.xlsx", reference_fasta="P23837.fasta")
+pipeline, dataset = clean_phoq_dataset(pipeline)
+dataset.save("cleaned_dataset/phoq", save_type="mutcleaner")
+```
+
 ## CTXM Epistasis Dataset
 
 
