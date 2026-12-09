@@ -20,6 +20,11 @@ from .kras_fitness_cleaner import (
     create_kras_fitness_cleaner,
     clean_kras_fitness_dataset,
 )
+from .kras_mavedb_cleaner import (
+    KRASMaveDBCleanerConfig,
+    create_kras_mavedb_cleaner,
+    clean_kras_mavedb_dataset,
+)
 from .kras_ddg_cleaner import (
     KRASDDGCleanerConfig,
     create_kras_ddg_cleaner,
@@ -114,6 +119,9 @@ __all__ = [
     "KRASFitnessCleanerConfig",
     "create_kras_fitness_cleaner",
     "clean_kras_fitness_dataset",
+    "KRASMaveDBCleanerConfig",
+    "create_kras_mavedb_cleaner",
+    "clean_kras_mavedb_dataset",
     "KRASDDGCleanerConfig",
     "create_kras_ddg_cleaner",
     "clean_kras_ddg_dataset",

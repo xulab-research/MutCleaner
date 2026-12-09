@@ -78,6 +78,6 @@ def read_k27_scores(directory: str | Path, reference: str) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "aa_seq": k27["hgvs_pro"].map(lambda annotation: sequence_from_hgvs(annotation, reference)),
-            "nor_fitness": k27["score"],
+            "score": k27["score"],
         },
     )

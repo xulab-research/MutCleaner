@@ -22,7 +22,7 @@ from .basic_cleaners import (
     infer_mutations_from_sequences,
     read_dataset,
 )
-from .kras_custom_cleaner import prepare_kras_fitness, read_k27_scores, read_reference
+from .kras_custom_cleaner import prepare_kras_fitness, read_reference
 
 __all__ = [
     "KRASFitnessCleanerConfig",
@@ -45,24 +45,21 @@ class KRASFitnessCleanerConfig(BaseCleanerConfig):
 
 
 def create_kras_fitness_cleaner(
-    dataset_or_path: pd.DataFrame | str | Path | None = None,
+    dataset_or_path: pd.DataFrame | str | Path,
     config: KRASFitnessCleanerConfig | dict[str, Any] | str | Path | None = None,
     *,
     reference_fasta: str | Path,
-    k27_directory: str | Path | None = None,
 ) -> Pipeline:
     """Create a pipeline for KRAS Table S4 normalized binding fitness.
 
     Parameters
     ----------
-    dataset_or_path : pd.DataFrame or str or Path, optional
-        Table S4 or its workbook. Omit when reading K27 directly from MaveDB.
+    dataset_or_path : pd.DataFrame or str or Path
+        Table S4 or its workbook.
     config : KRASFitnessCleanerConfig or dict or str or Path, optional
         Configuration instance, overrides, or path to a JSON configuration.
     reference_fasta : str or Path
         Path to a full-length KRAS4B FASTA or its residues 2-188 fragment.
-    k27_directory : str or Path, optional
-        Directory containing the three MAVEdb K27 block exports. Required for K27.
 
     Returns
     -------
@@ -77,13 +74,7 @@ def create_kras_fitness_cleaner(
         config = KRASFitnessCleanerConfig.from_json(config)
 
     assay = config.assay or "BindingPCA RAF1RBD"
-    is_k27 = assay == "BindingPCA DARPin K27"
-    if is_k27 and k27_directory is None:
-        raise ValueError("Fitness cleaning requires all three MAVEdb K27 block files")
-    if not is_k27 and dataset_or_path is None:
-        raise ValueError("Fitness cleaning requires Table S4 for this assay")
-
-    pipeline = create_pipeline(k27_directory if is_k27 else dataset_or_path, config.pipeline_name)
+    pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
     metadata = {"assay": assay, "reference_scope": "Full-length KRAS4B, residues 1-188"}
     metadata.update(
         source_data_url="https://doi.org/10.1038/s41586-023-06954-0",
@@ -94,22 +85,12 @@ def create_kras_fitness_cleaner(
         label_unit="dimensionless",
         label_direction="higher_is_more",
     )
-    if is_k27:
-        metadata.update(
-            source_data_url="https://www.mavedb.org/experiment-sets/urn:mavedb:00000115",
-            source_table="MaveDB K27 block score tables",
-            source_column="score",
-            source_score_set_urns=["urn:mavedb:00000115-a-12", "urn:mavedb:00000115-a-11", "urn:mavedb:00000115-a-10"],
-        )
     pipeline.artifacts["dataset_metadata"] = metadata
 
     reference = read_reference(reference_fasta)
-    if is_k27:
-        pipeline.delayed_then(read_k27_scores, reference=reference)
-    else:
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.delayed_then(read_dataset, file_format="xlsx", sheet_name="TableS4")
-        pipeline.delayed_then(prepare_kras_fitness, reference=reference, assay=assay)
+    if isinstance(dataset_or_path, (str, Path)):
+        pipeline.delayed_then(read_dataset, file_format="xlsx", sheet_name="TableS4")
+    pipeline.delayed_then(prepare_kras_fitness, reference=reference, assay=assay)
     pipeline.delayed_then(extract_and_rename_columns, column_mapping={"aa_seq": "mut_seq", "nor_fitness": "label"})
     pipeline.delayed_then(convert_data_types, type_conversions={"label": float}, optimize_memory=False)
     pipeline.delayed_then(

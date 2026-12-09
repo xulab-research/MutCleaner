@@ -300,9 +300,9 @@ See {py:class}`mutcleaner.cleaners.CDNAProteolysisCleanerConfig` for details.
 
 ## KRAS binding fitness (Table S4)
 
-Use worksheet `TableS4` in Supplementary Table 5 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). The fitness cleaner takes the published `nor_fitness` column, restores the reference suffix for truncated full-length RAF1 assay sequences, and averages repeated measurements within an assay. It supports six assays from Table S4 and the K27 assay from MaveDB. Pass the original assay name in `config["assay"]` to clean one assay at a time. The default is `BindingPCA RAF1RBD`.
+Use worksheet `TableS4` in Supplementary Table 5 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). The fitness cleaner takes the published `nor_fitness` column, restores the reference suffix for truncated full-length RAF1 assay sequences, and averages repeated measurements within an assay. It supports six assays from Table S4. Use the separate MaveDB cleaner for K27 fitness. Pass the original assay name in `config["assay"]` to clean one assay at a time. The default is `BindingPCA RAF1RBD`.
 
-Both KRAS cleaners accept a full [KRAS4B reference](https://www.uniprot.org/uniprotkb/P01116/entry) or a FASTA with residues 2–188. They export all 188 residues with zero-based indices and the reference ID `KRAS4B`.
+All three KRAS cleaners accept a full [KRAS4B reference](https://www.uniprot.org/uniprotkb/P01116/entry) or a FASTA with residues 2–188. They export all 188 residues with zero-based indices and the reference ID `KRAS4B`.
 
 ```python
 from mutcleaner.cleaners import clean_kras_fitness_dataset, create_kras_fitness_cleaner
@@ -312,7 +312,7 @@ _, dataset = clean_kras_fitness_dataset(pipeline)
 dataset.save("output/KRAS/fitness_nor/BindingPCA_RAF1RBD", save_type="mutcleaner")
 ```
 
-### DARPin K27 fitness from MaveDB
+## KRAS DARPin K27 fitness (MaveDB)
 
 For `BindingPCA DARPin K27`, use the three [MaveDB score sets](https://www.mavedb.org/experiment-sets/urn:mavedb:00000115) listed below. The cleaner uses the `score` column from these CSV files in place of the K27 scores in Table S4. This run needs only the CSV directory and reference FASTA.
 
@@ -323,12 +323,10 @@ For `BindingPCA DARPin K27`, use the three [MaveDB score sets](https://www.maved
 | `urn:mavedb:00000115-a-10` | `a-10_K27_block3.csv` |
 
 ```python
-pipeline = create_kras_fitness_cleaner(
-    config={"assay": "BindingPCA DARPin K27"},
-    reference_fasta="KRAS4B.fasta",
-    k27_directory="mavedb_scores",
-)
-_, dataset = clean_kras_fitness_dataset(pipeline)
+from mutcleaner.cleaners import clean_kras_mavedb_dataset, create_kras_mavedb_cleaner
+
+pipeline = create_kras_mavedb_cleaner("mavedb_scores", reference_fasta="KRAS4B.fasta")
+_, dataset = clean_kras_mavedb_dataset(pipeline)
 dataset.save("output/KRAS/fitness_nor/BindingPCA_DARPin_K27", save_type="mutcleaner")
 ```
 
