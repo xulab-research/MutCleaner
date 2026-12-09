@@ -25,7 +25,7 @@ fi
 echo "Generating changelog..."
 python tools/changelog.py \
     "$GITHUB_TOKEN" \
-    "xulab-research/TidyMut" \
+    "xulab-research/MutCleaner" \
     "$REVISION_RANGE" \
     --template keepachangelog \
     --output ./doc/changelog/CHANGELOG_0.4.1.md
