@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .. import __version__
+from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
@@ -20,7 +22,6 @@ from .basic_cleaners import (
     infer_mutations_from_sequences,
     read_dataset,
 )
-from .kras_custom_cleaner import clean_kras_dataset as clean_kras_fitness_dataset
 from .kras_custom_cleaner import prepare_kras_fitness, read_k27_scores, read_reference
 
 __all__ = [
@@ -131,3 +132,30 @@ def create_kras_fitness_cleaner(
         offset=0,
     )
     return pipeline
+
+
+def clean_kras_fitness_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
+    """Run the cleaning steps and return the standardized dataset.
+
+    Parameters
+    ----------
+    pipeline : Pipeline
+        Pipeline constructed by the matching create function.
+
+    Returns
+    -------
+    tuple[Pipeline, MutationDataset]
+        Executed pipeline and standardized mutation dataset.
+    """
+    pipeline.execute()
+    mutations, references = pipeline.data
+    dataset = MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1038/s41586-023-06954-0",
+            "source_url": "https://doi.org/10.1038/s41586-023-06954-0",
+        },
+    )
+    dataset.metadata.update(pipeline.artifacts.get("dataset_metadata", {}))
+    return pipeline, dataset

@@ -8,12 +8,10 @@ import pandas as pd
 
 from pathlib import Path
 
-from .. import __version__
-from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, pipeline_step
+from ..core.pipeline import pipeline_step
 from ..core.sequence import ProteinSequence, load_sequences_from_fasta
 
-__all__ = ["clean_kras_dataset", "prepare_kras_fitness", "read_k27_scores", "read_reference"]
+__all__ = ["prepare_kras_fitness", "read_k27_scores", "read_reference"]
 
 _FITNESS_ASSAYS = {
     "BindingPCA RAF1RBD",
@@ -83,30 +81,3 @@ def read_k27_scores(directory: str | Path, reference: str) -> pd.DataFrame:
             "nor_fitness": k27["score"],
         },
     )
-
-
-def clean_kras_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
-    """Run the cleaning steps and return the standardized dataset.
-
-    Parameters
-    ----------
-    pipeline : Pipeline
-        Pipeline constructed by the matching create function.
-
-    Returns
-    -------
-    tuple[Pipeline, MutationDataset]
-        Executed pipeline and standardized mutation dataset.
-    """
-    pipeline.execute()
-    mutations, references = pipeline.data
-    dataset = MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
-    dataset.metadata.update(
-        {
-            "mutcleaner_version": __version__,
-            "source_doi": "10.1038/s41586-023-06954-0",
-            "source_url": "https://doi.org/10.1038/s41586-023-06954-0",
-        },
-    )
-    dataset.metadata.update(pipeline.artifacts.get("dataset_metadata", {}))
-    return pipeline, dataset
