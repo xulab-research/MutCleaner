@@ -306,7 +306,7 @@ See {py:class}`mutcleaner.cleaners.CDNAProteolysisCleanerConfig` for details.
 
 ### Basic Usage
 
-Place Supplementary Table 4 (`41586_2023_6954_MOESM5_ESM.xlsx`, worksheet `TableS4`) from [Weng et al.](https://www.nature.com/articles/s41586-023-06954-0) in `raw_dataset/KRAS4B_Dataset/supplementary_table4/` and the full-length 188-aa human KRAS4B reference FASTA ([UniProt `P01116-2`](https://rest.uniprot.org/uniprotkb/P01116-2.fasta), not canonical `P01116-1` KRAS4A) in `raw_dataset/KRAS4B_Dataset/P01116-2.fasta`, then run the example from the directory containing `raw_dataset/`.
+Place Supplementary Table 4 (`41586_2023_6954_MOESM5_ESM.xlsx`, worksheet `TableS4`) from [Weng et al.](https://www.nature.com/articles/s41586-023-06954-0) in `raw_dataset/KRAS4B_Dataset/`, then run the example from the directory containing `raw_dataset/`. The full-length 188-aa human KRAS4B wild-type sequence (UniProt `P01116-2`) is configured directly in `KRASFitnessCleanerConfig.columns_to_add` and attached via `add_columns`.
 
 The cleaner supports the six valid Table S4 binding assays not already covered by ProteinGym (`BindingPCA RAF1RBD`, `BindingPCA PIK3CGRBD`, `BindingPCA RALGDSRBD`, `BindingPCA SOS1`, `BindingPCA full length RAF1`, and `BindingPCA RAF1RBD coexpression GAP`). `AbundancePCA` and `BindingPCA DARPin K55` are already included in ProteinGym (`RASK_HUMAN_Weng_2022_abundance` and `RASK_HUMAN_Weng_2022_binding-DARPin_K55`), and the published Table S4 entries for `BindingPCA DARPin K27` and `BindingPCA DARPin K55` accidentally duplicate `BindingPCA SOS1`; use the dedicated MaveDB cleaner below for `BindingPCA DARPin K27`. Note that `BindingPCA full length RAF1` and `BindingPCA RAF1RBD coexpression GAP` only mutagenize block 1 (residues 2–64). The cleaner uses `nor_fitness`, restores the full 188-residue KRAS4B sequence (including initiator `Met1` and the wild-type suffix for truncated 63-aa `full length RAF1` rows), removes wild-type and nonsense variants, averages repeated cross-block measurements, and exports zero-based indices under reference ID `KRAS4B`.
 
@@ -325,8 +325,7 @@ ASSAYS = (
 )
 
 # File settings
-dataset_filepath = Path("raw_dataset/KRAS4B_Dataset/supplementary_table4/41586_2023_6954_MOESM5_ESM.xlsx")
-reference_fasta = Path("raw_dataset/KRAS4B_Dataset/P01116-2.fasta")
+dataset_filepath = Path("raw_dataset/KRAS4B_Dataset/41586_2023_6954_MOESM5_ESM.xlsx")
 
 for assay in ASSAYS:
     assay_slug = assay.replace(" ", "_")
@@ -334,7 +333,7 @@ for assay in ASSAYS:
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    kras_cleaning_pipeline = mutcleaner.cleaners.create_kras_fitness_cleaner(dataset_filepath, config={"assay": assay}, reference_fasta=reference_fasta)
+    kras_cleaning_pipeline = mutcleaner.cleaners.create_kras_fitness_cleaner(dataset_filepath, config={"assay": assay})
     kras_cleaning_pipeline, kras_dataset = mutcleaner.cleaners.clean_kras_fitness_dataset(kras_cleaning_pipeline)
 
     # Save data
@@ -371,13 +370,13 @@ See {py:class}`mutcleaner.cleaners.KRASFitnessCleanerConfig` for details.
 
 ### Basic Usage
 
-Because the published Table S4 rows for `BindingPCA DARPin K27` duplicate `BindingPCA SOS1`, download the three block-normalized score sets from [MaveDB `urn:mavedb:00000115`](https://www.mavedb.org/experiment-sets/urn:mavedb:00000115) into `raw_dataset/KRAS4B_Dataset/mavedb_k27/` using the filenames below, alongside `raw_dataset/KRAS4B_Dataset/P01116-2.fasta`:
+Because the published Table S4 rows for `BindingPCA DARPin K27` duplicate `BindingPCA SOS1`, download the three block-normalized score CSVs from [MaveDB `urn:mavedb:00000115`](https://www.mavedb.org/experiment-sets/urn:mavedb:00000115) directly into `raw_dataset/KRAS4B_Dataset/` keeping their original MaveDB download filenames:
 
-| Score set | CSV filename |
+| Score set | Original MaveDB CSV filename |
 | --- | --- |
-| `urn:mavedb:00000115-a-12` | `a-12_K27_block1.csv` |
-| `urn:mavedb:00000115-a-11` | `a-11_K27_block2.csv` |
-| `urn:mavedb:00000115-a-10` | `a-10_K27_block3.csv` |
+| `urn:mavedb:00000115-a-12` | `urn_mavedb_00000115-a-12_scores.csv` |
+| `urn:mavedb:00000115-a-11` | `urn_mavedb_00000115-a-11_scores.csv` |
+| `urn:mavedb:00000115-a-10` | `urn_mavedb_00000115-a-10_scores.csv` |
 
 ```python
 from pathlib import Path
@@ -385,13 +384,12 @@ from pathlib import Path
 import mutcleaner
 
 # File settings
-mavedb_dir = Path("raw_dataset/KRAS4B_Dataset/mavedb_k27")
-reference_fasta = Path("raw_dataset/KRAS4B_Dataset/P01116-2.fasta")
+mavedb_dir = Path("raw_dataset/KRAS4B_Dataset")
 artifact_dir = Path("logs/KRAS4B_MaveDB_Dataset")
 artifact_dir.mkdir(parents=True, exist_ok=True)
 
 # Clean data
-kras_mavedb_pipeline = mutcleaner.cleaners.create_kras_mavedb_cleaner(mavedb_dir, config=None, reference_fasta=reference_fasta)
+kras_mavedb_pipeline = mutcleaner.cleaners.create_kras_mavedb_cleaner(mavedb_dir, config=None)
 kras_mavedb_pipeline, kras_mavedb_dataset = mutcleaner.cleaners.clean_kras_mavedb_dataset(kras_mavedb_pipeline)
 
 # Save data
@@ -427,7 +425,7 @@ See {py:class}`mutcleaner.cleaners.KRASMaveDBCleanerConfig` for details.
 
 ### Basic Usage
 
-Place Supplementary Table 5 (`41586_2023_6954_MOESM6_ESM.xlsx`, worksheet `TableS5`) from [Weng et al.](https://www.nature.com/articles/s41586-023-06954-0) in `raw_dataset/KRAS4B_Dataset/supplementary_table5/` alongside `raw_dataset/KRAS4B_Dataset/P01116-2.fasta`. The cleaner extracts `mean_kcal/mol` (MoCHI-inferred ΔΔG, where lower values indicate greater stability or stronger binding) for each of the eight published assays (`folding`, `RAF1`, `PIK3CG`, `RALGDS`, `SOS1`, `DARPin K27`, `DARPin K55`, and block-1-only `full length RAF1`), validates every substitution against full-length 188-residue KRAS4B, and exports zero-based indices under reference ID `KRAS4B`.
+Place Supplementary Table 5 (`41586_2023_6954_MOESM6_ESM.xlsx`, worksheet `TableS5`) from [Weng et al.](https://www.nature.com/articles/s41586-023-06954-0) in `raw_dataset/KRAS4B_Dataset/`. The full-length 188-aa human KRAS4B wild-type sequence (UniProt `P01116-2`) is configured directly in `KRASDDGCleanerConfig.columns_to_add` and attached via `add_columns`. The cleaner extracts `mean_kcal/mol` (MoCHI-inferred ΔΔG, where lower values indicate greater stability or stronger binding) for each of the eight published assays (`folding`, `RAF1`, `PIK3CG`, `RALGDS`, `SOS1`, `DARPin K27`, `DARPin K55`, and block-1-only `full length RAF1`), validates every substitution against full-length 188-residue KRAS4B, and exports zero-based indices under reference ID `KRAS4B`.
 
 ```python
 from pathlib import Path
@@ -446,8 +444,7 @@ ASSAYS = (
 )
 
 # File settings
-dataset_filepath = Path("raw_dataset/KRAS4B_Dataset/supplementary_table5/41586_2023_6954_MOESM6_ESM.xlsx")
-reference_fasta = Path("raw_dataset/KRAS4B_Dataset/P01116-2.fasta")
+dataset_filepath = Path("raw_dataset/KRAS4B_Dataset/41586_2023_6954_MOESM6_ESM.xlsx")
 
 for assay in ASSAYS:
     assay_slug = assay.replace(" ", "_")
@@ -455,7 +452,7 @@ for assay in ASSAYS:
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    kras_ddg_pipeline = mutcleaner.cleaners.create_kras_ddg_cleaner(dataset_filepath, config={"assay": assay}, reference_fasta=reference_fasta)
+    kras_ddg_pipeline = mutcleaner.cleaners.create_kras_ddg_cleaner(dataset_filepath, config={"assay": assay})
     kras_ddg_pipeline, kras_ddg_dataset = mutcleaner.cleaners.clean_kras_ddg_dataset(kras_ddg_pipeline)
 
     # Save data
@@ -1153,7 +1150,7 @@ See {py:class}`mutcleaner.cleaners.CTXMCleanerConfig` for details.
 
 ### Basic Usage
 
-Download `GSE247740_Fitness_scores.txt.gz` from the [GEO `GSE247740` supplementary directory](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/) ([Beltran et al.](https://doi.org/10.1126/sciadv.aea2726)) and the canonical 536-aa human c-Src FASTA ([UniProt `P12931`](https://rest.uniprot.org/uniprotkb/P12931.fasta)) into `raw_dataset/Src_Dataset/`, then run the example from the directory containing `raw_dataset/`.
+Download `GSE247740_Fitness_scores.txt.gz` from the [GEO `GSE247740` supplementary directory](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/) ([Beltran et al.](https://doi.org/10.1126/sciadv.aea2726)) into `raw_dataset/Src_Dataset/`, then run the example from the directory containing `raw_dataset/`. The canonical human c-Src (`UniProt P12931`) reference sequences for `FL` (residues 1–536) and `KD` (residues D261–L536) are built into `SrcFitnessCleanerConfig` and attached via `add_columns`.
 
 Run the cleaner for each experimental construct (`FL` for full-length residues 1–536, or `KD` for the truncated kinase domain residues D261–L536) and scaled DiMSum readout (`kinase` for yeast activity-dependent toxicity, or `abundance` for sPCA/aPCA). Higher `kinase` fitness reflects lower kinase activity (`higher_is_less`), whereas higher `abundance` fitness reflects higher soluble abundance (`higher_is_more`). Note that the `KD` toxicity plasmid (`pTB112`) adds an N-terminal initiator `Met` before `D261`, sPCA/aPCA constructs include DHFR fusions, mutations in all blocks cover `E268–L536` (exported as zero-based indices under `c-Src_full_length_UNIPROT_P12931` or `c-Src_KD_D261_L536_UNIPROT_P12931`), repeated observations across blocks or genetic backgrounds are combined via unweighted arithmetic mean (whereas the paper's validation script applies inverse-variance weighting by `*_sigma_scaled`), and all non-WT non-stop finite variants (including the unstable `L494P` background excluded prior to MoCHI fitting) are retained.
 
@@ -1176,7 +1173,6 @@ REFERENCE_SCOPES = {
 
 # File settings
 dataset_filepath = Path("raw_dataset/Src_Dataset/GSE247740_Fitness_scores.txt.gz")
-reference_fasta = Path("raw_dataset/Src_Dataset/P12931.fasta")
 
 for construct, readout in ASSAYS:
     assay_slug = f"{construct}_{readout}"
@@ -1186,7 +1182,7 @@ for construct, readout in ASSAYS:
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    src_fitness_pipeline = mutcleaner.cleaners.create_src_fitness_cleaner(dataset_filepath, config={"construct": construct, "fitness_readout": readout}, reference_fasta=reference_fasta)
+    src_fitness_pipeline = mutcleaner.cleaners.create_src_fitness_cleaner(dataset_filepath, config={"construct": construct, "fitness_readout": readout})
     src_fitness_pipeline, src_fitness_dataset = mutcleaner.cleaners.clean_src_fitness_dataset(src_fitness_pipeline)
 
     # Save data
@@ -1221,7 +1217,7 @@ See {py:class}`mutcleaner.cleaners.SrcFitnessCleanerConfig` for details.
 
 ### Basic Usage
 
-Download the four MoCHI weight files (`GSE247740_FL_weights_Activity.txt.gz`, `GSE247740_FL_weights_Folding.txt.gz`, `GSE247740_KD_weights_Activity.txt.gz`, and `GSE247740_KD_weights_Folding.txt.gz`) from the [GEO `GSE247740` supplementary directory](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/) alongside `P12931.fasta` into `raw_dataset/Src_Dataset/`.
+Download the four MoCHI weight files (`GSE247740_FL_weights_Activity.txt.gz`, `GSE247740_FL_weights_Folding.txt.gz`, `GSE247740_KD_weights_Activity.txt.gz`, and `GSE247740_KD_weights_Folding.txt.gz`) from the [GEO `GSE247740` supplementary directory](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/) into `raw_dataset/Src_Dataset/`. The canonical `FL` (`1–536`) and `KD` (`D261–L536`) reference sequences (`UniProt P12931`) are built into `SrcMoCHICleanerConfig` and attached via `add_columns`.
 
 The cleaner validates `trait_name` (`Activity` or `Folding`) and construct consistency, extracts `mean_kcal/mol` (MoCHI-inferred additive free-energy changes ΔΔG, where lower values indicate higher activity or greater stability, `lower_is_more`), maps positions relative to `E268` onto zero-based indices within the selected `FL` (`1–536`) or `KD` (`D261–L536`) reference, and exports all 5,111 single substitutions per file.
 
@@ -1244,7 +1240,6 @@ REFERENCE_SCOPES = {
 
 # File settings
 source_dir = Path("raw_dataset/Src_Dataset")
-reference_fasta = source_dir / "P12931.fasta"
 
 for construct, trait in ASSAYS:
     assay_slug = f"{construct}_{trait}"
@@ -1254,7 +1249,7 @@ for construct, trait in ASSAYS:
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    src_mochi_pipeline = mutcleaner.cleaners.create_src_mochi_cleaner(dataset_filepath, config={"construct": construct}, reference_fasta=reference_fasta)
+    src_mochi_pipeline = mutcleaner.cleaners.create_src_mochi_cleaner(dataset_filepath, config={"construct": construct})
     src_mochi_pipeline, src_mochi_dataset = mutcleaner.cleaners.clean_src_mochi_dataset(src_mochi_pipeline)
 
     # Save data

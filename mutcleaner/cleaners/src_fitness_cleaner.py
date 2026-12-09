@@ -14,6 +14,7 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
     apply_mutations_to_sequences,
     average_labels_by_name,
     convert_data_types,
@@ -23,14 +24,6 @@ from .basic_cleaners import (
     read_dataset,
     remap_mutation_positions_by_name,
     validate_mutations
-)
-from .src_custom_cleaners import (
-    SRC_CONSTRUCTS,
-    SRC_FITNESS_READOUTS,
-    SRC_REFERENCE_FIRST_POSITIONS,
-    SRC_REFERENCE_IDS,
-    SRC_REFERENCE_SCOPES,
-    prepare_src_fitness
 )
 
 __all__ = ["SrcFitnessCleanerConfig", "create_src_fitness_cleaner", "clean_src_fitness_dataset"]
@@ -52,6 +45,12 @@ class SrcFitnessCleanerConfig(BaseCleanerConfig):
     fitness_readout : str
         Scaled DiMSum fitness readout to extract (``"kinase"`` for the yeast
         toxicity assay or ``"abundance"`` for sPCA/aPCA).
+    reference_ids : dict of str to str
+        Reference sequence identifier for each construct.
+    reference_sequences : dict of str to str
+        Canonical human c-Src (UniProt ``P12931``) reference sequences for
+        ``FL`` (residues 1-536, 536 aa) and ``KD`` (residues D261-L536,
+        276 aa).
     type_conversions : dict of str to Any
         Data type conversion specifications for standardized columns.
     filters : dict of str to Callable
@@ -74,6 +73,34 @@ class SrcFitnessCleanerConfig(BaseCleanerConfig):
 
     # Scaled fitness readout ("kinase" or "abundance")
     fitness_readout: str = "kinase"
+
+    # Reference identifiers per construct
+    reference_ids: dict[str, str] = field(default_factory=lambda: {
+        "FL": "c-Src_full_length_UNIPROT_P12931",
+        "KD": "c-Src_KD_D261_L536_UNIPROT_P12931"
+    })
+
+    # Canonical UniProt P12931 wild-type sequences for FL (1-536) and KD (D261-L536)
+    reference_sequences: dict[str, str] = field(default_factory=lambda: {
+        "FL": (
+            "MGSNKSKPKDASQRRRSLEPAENVHGAGGGAFPASQTPSKPASADGHRGPSAAFAPAAAE"
+            "PKLFGGFNSSDTVTSPQRAGPLAGGVTTFVALYDYESRTETDLSFKKGERLQIVNNTEGD"
+            "WWLAHSLSTGQTGYIPSNYVAPSDSIQAEEWYFGKITRRESERLLLNAENPRGTFLVRES"
+            "ETTKGAYCLSVSDFDNAKGLNVKHYKIRKLDSGGFYITSRTQFNSLQQLVAYYSKHADGL"
+            "CHRLTTVCPTSKPQTQGLAKDAWEIPRESLRLEVKLGQGCFGEVWMGTWNGTTRVAIKTL"
+            "KPGTMSPEAFLQEAQVMKKLRHEKLVQLYAVVSEEPIYIVTEYMSKGSLLDFLKGETGKY"
+            "LRLPQLVDMAAQIASGMAYVERMNYVHRDLRAANILVGENLVCKVADFGLARLIEDNEYT"
+            "ARQGAKFPIKWTAPEAALYGRFTIKSDVWSFGILLTELTTKGRVPYPGMVNREVLDQVER"
+            "GYRMPCPPECPESLHDLMCQCWRKEPEERPTFEYLQAFLEDYFTSTEPQYQPGENL"
+        ),
+        "KD": (
+            "DAWEIPRESLRLEVKLGQGCFGEVWMGTWNGTTRVAIKTL"
+            "KPGTMSPEAFLQEAQVMKKLRHEKLVQLYAVVSEEPIYIVTEYMSKGSLLDFLKGETGKY"
+            "LRLPQLVDMAAQIASGMAYVERMNYVHRDLRAANILVGENLVCKVADFGLARLIEDNEYT"
+            "ARQGAKFPIKWTAPEAALYGRFTIKSDVWSFGILLTELTTKGRVPYPGMVNREVLDQVER"
+            "GYRMPCPPECPESLHDLMCQCWRKEPEERPTFEYLQAFLEDYFTSTEPQYQPGENL"
+        )
+    })
 
     # Type conversion configuration
     type_conversions: dict[str, Any] = field(default_factory=lambda: {"label": float})
@@ -109,22 +136,34 @@ class SrcFitnessCleanerConfig(BaseCleanerConfig):
             self.source_label_column: "label"
         }
 
+    @property
+    def columns_to_add(self) -> dict[str, str]:
+        """Return constant ``name`` and ``wt_seq`` columns for the selected construct."""
+        return {
+            "name": self.reference_ids[self.construct],
+            "wt_seq": self.reference_sequences[self.construct]
+        }
+
     def validate(self) -> None:
         """Validate the Src fitness cleaner configuration.
 
         Raises
         ------
         ValueError
-            If ``construct`` or ``fitness_readout`` is unsupported.
+            If ``construct``, ``fitness_readout``, or reference entries are invalid.
         """
         super().validate()
-        if self.construct not in SRC_CONSTRUCTS:
-            raise ValueError(f"construct must be one of {SRC_CONSTRUCTS}, got {self.construct!r}")
-        if self.fitness_readout not in SRC_FITNESS_READOUTS:
-            raise ValueError(f"fitness_readout must be one of {SRC_FITNESS_READOUTS}, got {self.fitness_readout!r}")
+        if self.construct not in {"FL", "KD"}:
+            raise ValueError(f"construct must be 'FL' or 'KD', got {self.construct!r}")
+        if self.fitness_readout not in {"kinase", "abundance"}:
+            raise ValueError(f"fitness_readout must be 'kinase' or 'abundance', got {self.fitness_readout!r}")
+        if self.construct not in self.reference_ids or not isinstance(self.reference_ids[self.construct], str) or not self.reference_ids[self.construct].strip():
+            raise ValueError(f"reference_ids must define a non-empty identifier for construct {self.construct!r}")
+        if self.construct not in self.reference_sequences or not isinstance(self.reference_sequences[self.construct], str) or not self.reference_sequences[self.construct].strip():
+            raise ValueError(f"reference_sequences must define a non-empty sequence for construct {self.construct!r}")
 
 
-def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerConfig | dict[str, Any] | str | Path | None, *, reference_fasta: str | Path) -> Pipeline:
+def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for Beltran et al. Src scaled fitness scores.
 
     Parameters
@@ -134,9 +173,6 @@ def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerC
     config : SrcFitnessCleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
-    reference_fasta : str or Path
-        Path to a FASTA file containing canonical human c-Src (UniProt
-        ``P12931``, 536 aa).
 
     Returns
     -------
@@ -145,8 +181,6 @@ def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerC
     """
     if not isinstance(data_path, (str, Path)):
         raise TypeError("data_path must be a str or Path")
-    if not isinstance(reference_fasta, (str, Path)):
-        raise TypeError("reference_fasta must be a str or Path")
 
     if config is None:
         config = SrcFitnessCleanerConfig()
@@ -158,7 +192,8 @@ def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerC
         raise TypeError("config must be a SrcFitnessCleanerConfig, dict, JSON path or None")
 
     column_mapping = config.column_mapping
-    first_position = SRC_REFERENCE_FIRST_POSITIONS[config.construct]
+    columns_to_add = config.columns_to_add
+    first_position = 1 if config.construct == "FL" else 261
 
     pipeline = create_pipeline(data_path, config.pipeline_name)
     pipeline = (
@@ -173,10 +208,9 @@ def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerC
             required_columns=None
         )
         .delayed_then(
-            prepare_src_fitness,
-            reference_fasta=reference_fasta,
-            construct=config.construct,
-            mutation_column="mut_info"
+            add_columns,
+            columns_to_add=columns_to_add,
+            overwrite=True
         )
         .delayed_then(
             convert_data_types,
@@ -194,18 +228,18 @@ def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerC
         )
         .delayed_then(
             remap_mutation_positions_by_name,
-            position_offsets={SRC_REFERENCE_IDS[config.construct]: -first_position},
+            position_offsets={columns_to_add["name"]: -first_position},
             position_maps=None,
             name_column="name",
             mutation_column="mut_info",
-            mutation_separator=",",
+            mutation_separator=" ",
             strict=True
         )
         .delayed_then(
             validate_mutations,
             mutation_column="mut_info",
             format_mutations=True,
-            mutation_sep=",",
+            mutation_sep=" ",
             mutation_type=None,
             alphabet=None,
             exclude_patterns=None,
@@ -272,10 +306,15 @@ def clean_src_fitness_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDat
     """
     pipeline.execute(steps=None)
     mutations, references = pipeline.data
-    construct = next(step.kwargs["construct"] for step in pipeline.steps if step.name == "prepare_src_fitness")
     column_mapping = next(step.kwargs["column_mapping"] for step in pipeline.steps if step.name == "extract_and_rename_columns")
     source_column = next(source for source, target in column_mapping.items() if target == "label")
+    construct = "FL" if source_column.startswith("FL_") else "KD"
     kinase = source_column.endswith("_kinase_fitness_scaled")
+    reference_scope = (
+        "Full-length c-Src, residues 1-536 (mutated positions 268-536)"
+        if construct == "FL"
+        else "Kinase domain c-Src, residues D261-L536 (mutated positions 268-536)"
+    )
     dataset = MutationDataset.from_dataframe(mutations, references, name=pipeline.name, specific_mutation_type=None)
     dataset.metadata.update({
         "mutcleaner_version": __version__,
@@ -284,7 +323,7 @@ def clean_src_fitness_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDat
         "source_data_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/GSE247740_Fitness_scores.txt.gz",
         "source_table": "GSE247740_Fitness_scores.txt.gz",
         "source_column": source_column,
-        "reference_scope": SRC_REFERENCE_SCOPES[construct],
+        "reference_scope": reference_scope,
         "reference_accession": "UniProt P12931",
         "measured_property": "Activity" if kinase else "Expression",
         "measurement_type": "Published block-scaled DiMSum fitness, averaged for repeated variants",
