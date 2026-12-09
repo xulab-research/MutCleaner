@@ -302,23 +302,76 @@ for artifact_name, artifact_df in artifacts.items():
 ### Advanced Settings
 See {py:class}`mutcleaner.cleaners.CDNAProteolysisCleanerConfig` for details.
 
-## KRAS binding fitness (Table S4)
+## KRAS4B Fitness Dataset (Table S4)
 
-Use worksheet `TableS4` in Supplementary Table 5 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). The fitness cleaner takes the published `nor_fitness` column, restores the reference suffix for truncated full-length RAF1 assay sequences, and averages repeated measurements within an assay. It supports six assays from Table S4. Use the separate MaveDB cleaner for K27 fitness. Pass the original assay name in `config["assay"]` to clean one assay at a time. The default is `BindingPCA RAF1RBD`.
+### Basic Usage
 
-All three KRAS cleaners accept a full [KRAS4B reference](https://www.uniprot.org/uniprotkb/P01116/entry) or a FASTA with residues 2–188. They export all 188 residues with zero-based indices and the reference ID `KRAS4B`.
+Place Supplementary Table 4 (`41586_2023_6954_MOESM5_ESM.xlsx`, worksheet `TableS4`) from [Weng et al.](https://www.nature.com/articles/s41586-023-06954-0) in `raw_dataset/KRAS4B_Dataset/supplementary_table4/` and the full-length 188-aa human KRAS4B reference FASTA ([UniProt `P01116-2`](https://rest.uniprot.org/uniprotkb/P01116-2.fasta), not canonical `P01116-1` KRAS4A) in `raw_dataset/KRAS4B_Dataset/P01116-2.fasta`, then run the example from the directory containing `raw_dataset/`.
+
+The cleaner supports the six valid Table S4 binding assays not already covered by ProteinGym (`BindingPCA RAF1RBD`, `BindingPCA PIK3CGRBD`, `BindingPCA RALGDSRBD`, `BindingPCA SOS1`, `BindingPCA full length RAF1`, and `BindingPCA RAF1RBD coexpression GAP`). `AbundancePCA` and `BindingPCA DARPin K55` are already included in ProteinGym (`RASK_HUMAN_Weng_2022_abundance` and `RASK_HUMAN_Weng_2022_binding-DARPin_K55`), and the published Table S4 entries for `BindingPCA DARPin K27` and `BindingPCA DARPin K55` accidentally duplicate `BindingPCA SOS1`; use the dedicated MaveDB cleaner below for `BindingPCA DARPin K27`. Note that `BindingPCA full length RAF1` and `BindingPCA RAF1RBD coexpression GAP` only mutagenize block 1 (residues 2–64). The cleaner uses `nor_fitness`, restores the full 188-residue KRAS4B sequence (including initiator `Met1` and the wild-type suffix for truncated 63-aa `full length RAF1` rows), removes wild-type and nonsense variants, averages repeated cross-block measurements, and exports zero-based indices under reference ID `KRAS4B`.
 
 ```python
-from mutcleaner.cleaners import clean_kras_fitness_dataset, create_kras_fitness_cleaner
+from pathlib import Path
 
-pipeline = create_kras_fitness_cleaner("Supplementary_Table_5.xlsx", reference_fasta="KRAS4B.fasta")
-_, dataset = clean_kras_fitness_dataset(pipeline)
-dataset.save("output/KRAS/fitness_nor/BindingPCA_RAF1RBD", save_type="mutcleaner")
+import mutcleaner
+
+ASSAYS = (
+    "BindingPCA RAF1RBD",
+    "BindingPCA PIK3CGRBD",
+    "BindingPCA RALGDSRBD",
+    "BindingPCA SOS1",
+    "BindingPCA full length RAF1",
+    "BindingPCA RAF1RBD coexpression GAP"
+)
+
+# File settings
+dataset_filepath = Path("raw_dataset/KRAS4B_Dataset/supplementary_table4/41586_2023_6954_MOESM5_ESM.xlsx")
+reference_fasta = Path("raw_dataset/KRAS4B_Dataset/P01116-2.fasta")
+
+for assay in ASSAYS:
+    assay_slug = assay.replace(" ", "_")
+    artifact_dir = Path("logs/KRAS4B_Fitness_Dataset") / assay_slug
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    kras_cleaning_pipeline = mutcleaner.cleaners.create_kras_fitness_cleaner(dataset_filepath, config={"assay": assay}, reference_fasta=reference_fasta)
+    kras_cleaning_pipeline, kras_dataset = mutcleaner.cleaners.clean_kras_fitness_dataset(kras_cleaning_pipeline)
+
+    # Save data
+    block1_only = assay in {"BindingPCA full length RAF1", "BindingPCA RAF1RBD coexpression GAP"}
+    reference_scope = "Full-length KRAS4B, residues 1-188 (mutated positions 2-64, block 1 only)" if block1_only else "Full-length KRAS4B, residues 1-188 (mutated positions 2-188)"
+    kras_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/s41586-023-06954-0",
+        "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
+        "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-06954-0/MediaObjects/41586_2023_6954_MOESM5_ESM.xlsx",
+        "source_table": "Supplementary Table 4 (TableS4)",
+        "source_column": "nor_fitness",
+        "reference_scope": reference_scope,
+        "reference_accession": "UniProt P01116-2",
+        "measured_property": "Binding",
+        "measurement_type": "Published block-normalized binding fitness, averaged for repeated variants",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": assay
+    })
+    kras_dataset.save(f"cleaned_dataset/cleaned_KRAS4B_Fitness_Dataset/{assay_slug}", save_type="mutcleaner")
+    kras_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in kras_cleaning_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
-## KRAS DARPin K27 fitness (MaveDB)
+### Advanced Settings
 
-For `BindingPCA DARPin K27`, use the three [MaveDB score sets](https://www.mavedb.org/experiment-sets/urn:mavedb:00000115) listed below. The cleaner uses the `score` column from these CSV files in place of the K27 scores in Table S4. This run needs only the CSV directory and reference FASTA.
+See {py:class}`mutcleaner.cleaners.KRASFitnessCleanerConfig` for details.
+
+## KRAS4B DARPin K27 Fitness Dataset (MaveDB)
+
+### Basic Usage
+
+Because the published Table S4 rows for `BindingPCA DARPin K27` duplicate `BindingPCA SOS1`, download the three block-normalized score sets from [MaveDB `urn:mavedb:00000115`](https://www.mavedb.org/experiment-sets/urn:mavedb:00000115) into `raw_dataset/KRAS4B_Dataset/mavedb_k27/` using the filenames below, alongside `raw_dataset/KRAS4B_Dataset/P01116-2.fasta`:
 
 | Score set | CSV filename |
 | --- | --- |
@@ -327,28 +380,112 @@ For `BindingPCA DARPin K27`, use the three [MaveDB score sets](https://www.maved
 | `urn:mavedb:00000115-a-10` | `a-10_K27_block3.csv` |
 
 ```python
-from mutcleaner.cleaners import clean_kras_mavedb_dataset, create_kras_mavedb_cleaner
+from pathlib import Path
 
-pipeline = create_kras_mavedb_cleaner("mavedb_scores", reference_fasta="KRAS4B.fasta")
-_, dataset = clean_kras_mavedb_dataset(pipeline)
-dataset.save("output/KRAS/fitness_nor/BindingPCA_DARPin_K27", save_type="mutcleaner")
+import mutcleaner
+
+# File settings
+mavedb_dir = Path("raw_dataset/KRAS4B_Dataset/mavedb_k27")
+reference_fasta = Path("raw_dataset/KRAS4B_Dataset/P01116-2.fasta")
+artifact_dir = Path("logs/KRAS4B_MaveDB_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
+
+# Clean data
+kras_mavedb_pipeline = mutcleaner.cleaners.create_kras_mavedb_cleaner(mavedb_dir, config=None, reference_fasta=reference_fasta)
+kras_mavedb_pipeline, kras_mavedb_dataset = mutcleaner.cleaners.clean_kras_mavedb_dataset(kras_mavedb_pipeline)
+
+# Save data
+kras_mavedb_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41586-023-06954-0",
+    "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
+    "source_data_url": "https://www.mavedb.org/experiment-sets/urn:mavedb:00000115",
+    "source_table": "MaveDB K27 block score tables",
+    "source_column": "score",
+    "source_score_set_urns": ["urn:mavedb:00000115-a-12", "urn:mavedb:00000115-a-11", "urn:mavedb:00000115-a-10"],
+    "reference_scope": "Full-length KRAS4B, residues 1-188 (mutated positions 2-188)",
+    "reference_accession": "UniProt P01116-2",
+    "measured_property": "Binding",
+    "measurement_type": "Published block-normalized binding fitness, averaged for repeated variants",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "BindingPCA DARPin K27"
+})
+kras_mavedb_dataset.save("cleaned_dataset/cleaned_KRAS4B_MaveDB_Dataset/BindingPCA_DARPin_K27", save_type="mutcleaner")
+kras_mavedb_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+# Export artifacts as CSV
+for artifact_name, artifact_df in kras_mavedb_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
-## KRAS free-energy changes (Table S5)
+### Advanced Settings
 
-Use worksheet `TableS5` in Supplementary Table 6 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). The free-energy cleaner takes `mean_kcal/mol` for one of eight assays at a time. The default is `folding`. The K27 free-energy scores also come from Table S5.
+See {py:class}`mutcleaner.cleaners.KRASMaveDBCleanerConfig` for details.
+
+## KRAS4B Free-Energy Changes Dataset (Table S5)
+
+### Basic Usage
+
+Place Supplementary Table 5 (`41586_2023_6954_MOESM6_ESM.xlsx`, worksheet `TableS5`) from [Weng et al.](https://www.nature.com/articles/s41586-023-06954-0) in `raw_dataset/KRAS4B_Dataset/supplementary_table5/` alongside `raw_dataset/KRAS4B_Dataset/P01116-2.fasta`. The cleaner extracts `mean_kcal/mol` (MoCHI-inferred ΔΔG, where lower values indicate greater stability or stronger binding) for each of the eight published assays (`folding`, `RAF1`, `PIK3CG`, `RALGDS`, `SOS1`, `DARPin K27`, `DARPin K55`, and block-1-only `full length RAF1`), validates every substitution against full-length 188-residue KRAS4B, and exports zero-based indices under reference ID `KRAS4B`.
 
 ```python
-from mutcleaner.cleaners import clean_kras_ddg_dataset, create_kras_ddg_cleaner
+from pathlib import Path
 
-pipeline = create_kras_ddg_cleaner(
-    "Supplementary_Table_6.xlsx",
-    config={"assay": "folding"},
-    reference_fasta="KRAS4B.fasta",
+import mutcleaner
+
+ASSAYS = (
+    "folding",
+    "RAF1",
+    "PIK3CG",
+    "RALGDS",
+    "SOS1",
+    "DARPin K27",
+    "DARPin K55",
+    "full length RAF1"
 )
-_, dataset = clean_kras_ddg_dataset(pipeline)
-dataset.save("output/KRAS/ddG/folding", save_type="mutcleaner")
+
+# File settings
+dataset_filepath = Path("raw_dataset/KRAS4B_Dataset/supplementary_table5/41586_2023_6954_MOESM6_ESM.xlsx")
+reference_fasta = Path("raw_dataset/KRAS4B_Dataset/P01116-2.fasta")
+
+for assay in ASSAYS:
+    assay_slug = assay.replace(" ", "_")
+    artifact_dir = Path("logs/KRAS4B_ddG_Dataset") / assay_slug
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    kras_ddg_pipeline = mutcleaner.cleaners.create_kras_ddg_cleaner(dataset_filepath, config={"assay": assay}, reference_fasta=reference_fasta)
+    kras_ddg_pipeline, kras_ddg_dataset = mutcleaner.cleaners.clean_kras_ddg_dataset(kras_ddg_pipeline)
+
+    # Save data
+    reference_scope = "Full-length KRAS4B, residues 1-188 (mutated positions 2-64, block 1 only)" if assay == "full length RAF1" else "Full-length KRAS4B, residues 1-188 (mutated positions 2-188)"
+    kras_ddg_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/s41586-023-06954-0",
+        "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
+        "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-06954-0/MediaObjects/41586_2023_6954_MOESM6_ESM.xlsx",
+        "source_table": "Supplementary Table 5 (TableS5)",
+        "source_column": "mean_kcal/mol",
+        "reference_scope": reference_scope,
+        "reference_accession": "UniProt P01116-2",
+        "measured_property": "Stability" if assay == "folding" else "Binding",
+        "measurement_type": "MoCHI-inferred free-energy change (ΔΔG)",
+        "label_unit": "kcal/mol",
+        "label_direction": "lower_is_more",
+        "assay": assay
+    })
+    kras_ddg_dataset.save(f"cleaned_dataset/cleaned_KRAS4B_ddG_Dataset/{assay_slug}", save_type="mutcleaner")
+    kras_ddg_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in kras_ddg_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.KRASDDGCleanerConfig` for details.
 
 ## ddG Dataset
 

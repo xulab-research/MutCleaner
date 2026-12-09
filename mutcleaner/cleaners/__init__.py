@@ -28,18 +28,18 @@ from .human_domainome_sup2_cleaner import (
 )
 from .kras_fitness_cleaner import (
     KRASFitnessCleanerConfig,
-    create_kras_fitness_cleaner,
     clean_kras_fitness_dataset,
+    create_kras_fitness_cleaner
 )
 from .kras_mavedb_cleaner import (
     KRASMaveDBCleanerConfig,
-    create_kras_mavedb_cleaner,
     clean_kras_mavedb_dataset,
+    create_kras_mavedb_cleaner
 )
 from .kras_ddg_cleaner import (
     KRASDDGCleanerConfig,
-    create_kras_ddg_cleaner,
     clean_kras_ddg_dataset,
+    create_kras_ddg_cleaner
 )
 from .human_domainome_sup4_cleaner import (
     HumanDomainomeSup4CleanerConfig,
