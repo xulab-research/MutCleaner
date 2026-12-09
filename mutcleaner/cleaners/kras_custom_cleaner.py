@@ -1,4 +1,4 @@
-"""Prepare published KRAS fitness and free-energy scores."""
+"""Dataset-specific and shared steps for the published KRAS scores."""
 
 from __future__ import annotations
 
@@ -8,10 +8,12 @@ import pandas as pd
 
 from pathlib import Path
 
-from ..core.pipeline import pipeline_step
+from .. import __version__
+from ..core.dataset import MutationDataset
+from ..core.pipeline import Pipeline, pipeline_step
 from ..core.sequence import ProteinSequence, load_sequences_from_fasta
 
-__all__ = ["prepare_kras_fitness", "read_reference"]
+__all__ = ["clean_kras_dataset", "prepare_kras_fitness", "read_k27_scores", "read_reference"]
 
 _FITNESS_ASSAYS = {
     "BindingPCA RAF1RBD",
@@ -58,29 +60,53 @@ def sequence_from_hgvs(annotation: str, reference: str) -> str:
 
 
 @pipeline_step
-def prepare_kras_fitness(
-    table: pd.DataFrame,
-    reference: str,
-    assay: str,
-    k27_directory: str | Path | None,
-) -> pd.DataFrame:
-    """Prepare one published Table S4 binding assay or the three MAVEdb K27 blocks."""
-    if assay == "BindingPCA DARPin K27":
-        k27 = pd.concat([pd.read_csv(Path(k27_directory) / filename, usecols=["hgvs_pro", "score"]) for filename in _K27_BLOCKS], ignore_index=True)
-        rows = pd.DataFrame(
-            {
-                "aa_seq": k27["hgvs_pro"].map(lambda annotation: sequence_from_hgvs(annotation, reference)),
-                "nor_fitness": k27["score"],
-            },
-        )
-    else:
-        if assay not in _FITNESS_ASSAYS:
-            raise ValueError(f"Unsupported KRAS fitness assay: {assay!r}")
-        rows = table.loc[table["assay"].eq(assay), ["aa_seq", "nor_fitness"]].copy()
-        if assay == "BindingPCA full length RAF1":
-            short = rows["aa_seq"].str.len().eq(63)
-            rows.loc[short, "aa_seq"] += reference[64:]
-        missing_met = rows["aa_seq"].str.len().eq(len(reference) - 1)
-        rows.loc[missing_met, "aa_seq"] = reference[0] + rows.loc[missing_met, "aa_seq"]
-
+def prepare_kras_fitness(table: pd.DataFrame, reference: str, assay: str) -> pd.DataFrame:
+    """Select one Table S4 assay and normalize the source sequence scope."""
+    if assay not in _FITNESS_ASSAYS:
+        raise ValueError(f"Unsupported KRAS fitness assay: {assay!r}")
+    rows = table.loc[table["assay"].eq(assay), ["aa_seq", "nor_fitness"]].copy()
+    if assay == "BindingPCA full length RAF1":
+        short = rows["aa_seq"].str.len().eq(63)
+        rows.loc[short, "aa_seq"] += reference[64:]
+    missing_met = rows["aa_seq"].str.len().eq(len(reference) - 1)
+    rows.loc[missing_met, "aa_seq"] = reference[0] + rows.loc[missing_met, "aa_seq"]
     return rows
+
+
+@pipeline_step
+def read_k27_scores(directory: str | Path, reference: str) -> pd.DataFrame:
+    """Read the three published MaveDB K27 block exports."""
+    k27 = pd.concat([pd.read_csv(Path(directory) / filename, usecols=["hgvs_pro", "score"]) for filename in _K27_BLOCKS], ignore_index=True)
+    return pd.DataFrame(
+        {
+            "aa_seq": k27["hgvs_pro"].map(lambda annotation: sequence_from_hgvs(annotation, reference)),
+            "nor_fitness": k27["score"],
+        },
+    )
+
+
+def clean_kras_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
+    """Run the cleaning steps and return the standardized dataset.
+
+    Parameters
+    ----------
+    pipeline : Pipeline
+        Pipeline constructed by the matching create function.
+
+    Returns
+    -------
+    tuple[Pipeline, MutationDataset]
+        Executed pipeline and standardized mutation dataset.
+    """
+    pipeline.execute()
+    mutations, references = pipeline.data
+    dataset = MutationDataset.from_dataframe(mutations, reference_sequences=references, name=pipeline.name)
+    dataset.metadata.update(
+        {
+            "mutcleaner_version": __version__,
+            "source_doi": "10.1038/s41586-023-06954-0",
+            "source_url": "https://doi.org/10.1038/s41586-023-06954-0",
+        },
+    )
+    dataset.metadata.update(pipeline.artifacts.get("dataset_metadata", {}))
+    return pipeline, dataset

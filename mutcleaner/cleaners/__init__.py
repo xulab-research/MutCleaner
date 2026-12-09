@@ -15,10 +15,15 @@ from .human_domainome_sup2_cleaner import (
     clean_human_domainome_sup2_dataset,
     create_human_domainome_sup2_cleaner,
 )
-from .kras_cleaner import (
-    KRASCleanerConfig,
-    create_kras_cleaner,
-    clean_kras_dataset,
+from .kras_fitness_cleaner import (
+    KRASFitnessCleanerConfig,
+    create_kras_fitness_cleaner,
+    clean_kras_fitness_dataset,
+)
+from .kras_ddg_cleaner import (
+    KRASDDGCleanerConfig,
+    create_kras_ddg_cleaner,
+    clean_kras_ddg_dataset,
 )
 from .human_domainome_sup4_cleaner import (
     HumanDomainomeSup4CleanerConfig,
@@ -106,9 +111,12 @@ __all__ = [
     "HumanDomainomeSup2CleanerConfig",
     "create_human_domainome_sup2_cleaner",
     "clean_human_domainome_sup2_dataset",
-    "KRASCleanerConfig",
-    "create_kras_cleaner",
-    "clean_kras_dataset",
+    "KRASFitnessCleanerConfig",
+    "create_kras_fitness_cleaner",
+    "clean_kras_fitness_dataset",
+    "KRASDDGCleanerConfig",
+    "create_kras_ddg_cleaner",
+    "clean_kras_ddg_dataset",
     "HumanDomainomeSup4CleanerConfig",
     "clean_human_domainome_sup4_dataset",
     "create_human_domainome_sup4_cleaner",
