@@ -1,4 +1,4 @@
-"""Clean the ParD3 three-site GEO fitness measurements for ParE2 from Lite et al."""
+"""Clean the ParD3-ParE2 three-site GEO fitness measurements from Lite et al."""
 
 from __future__ import annotations
 
@@ -17,17 +17,17 @@ from .basic_cleaners import (
     read_dataset,
     subtract_labels_by_wt
 )
-from .pard3_3site_custom_cleaners import prepare_table
+from .pard3_pare2_custom_cleaners import prepare_table
 
-__all__ = ["ParD3ThreeSiteCleanerConfig", "create_pard3_3site_cleaner", "clean_pard3_3site_dataset"]
+__all__ = ["ParD3ParE2CleanerConfig", "create_pard3_pare2_cleaner", "clean_pard3_pare2_dataset"]
 
 
 @dataclass
-class ParD3ThreeSiteCleanerConfig(BaseCleanerConfig):
-    """Settings for the ParD3-3site pipeline."""
+class ParD3ParE2CleanerConfig(BaseCleanerConfig):
+    """Settings for the ParD3-ParE2 pipeline."""
 
     # Pipeline name
-    pipeline_name: str = "ParD3-3site"
+    pipeline_name: str = "ParD3-ParE2 Pipeline"
 
     # Worker count for mutation inference
     num_workers: int = 1
@@ -37,14 +37,14 @@ class ParD3ThreeSiteCleanerConfig(BaseCleanerConfig):
         super().validate()
 
 
-def create_pard3_3site_cleaner(data_path: str | Path, config: ParD3ThreeSiteCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
+def create_pard3_pare2_cleaner(data_path: str | Path, config: ParD3ParE2CleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for the ParD3 three-site ParE2 fitness measurements from Lite et al.
 
     Parameters
     ----------
     data_path : str or Path
         Path to the published GEO fitness CSV or CSV.GZ file.
-    config : ParD3ThreeSiteCleanerConfig or dict or str or Path or None
+    config : ParD3ParE2CleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
 
@@ -57,13 +57,13 @@ def create_pard3_3site_cleaner(data_path: str | Path, config: ParD3ThreeSiteClea
         raise TypeError("data_path must be a str or Path")
 
     if config is None:
-        config = ParD3ThreeSiteCleanerConfig()
+        config = ParD3ParE2CleanerConfig()
     elif isinstance(config, dict):
-        config = ParD3ThreeSiteCleanerConfig().merge(config)
+        config = ParD3ParE2CleanerConfig().merge(config)
     elif isinstance(config, (str, Path)):
-        config = ParD3ThreeSiteCleanerConfig.from_json(config)
-    elif not isinstance(config, ParD3ThreeSiteCleanerConfig):
-        raise TypeError("config must be a ParD3ThreeSiteCleanerConfig, dict, JSON path or None")
+        config = ParD3ParE2CleanerConfig.from_json(config)
+    elif not isinstance(config, ParD3ParE2CleanerConfig):
+        raise TypeError("config must be a ParD3ParE2CleanerConfig, dict, JSON path or None")
 
     pipeline = create_pipeline(data_path, config.pipeline_name)
     pipeline = (
@@ -121,7 +121,7 @@ def create_pard3_3site_cleaner(data_path: str | Path, config: ParD3ThreeSiteClea
     return pipeline
 
 
-def clean_pard3_3site_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
+def clean_pard3_pare2_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
     """Run the cleaning steps and return the standardized dataset.
 
     Parameters

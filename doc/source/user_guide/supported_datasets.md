@@ -708,11 +708,11 @@ if __name__ == "__main__":
 
 See {py:class}`mutcleaner.cleaners.AntitoxinParD3CleanerConfig` for details.
 
-## ParD3 three-site GEO fitness against ParE2
+## ParD3-ParE2 Dataset
 
 ### Basic Usage
 
-Place `GSE153897_Variant_fitness.csv.gz` from [GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897), published with [Lite et al.](https://doi.org/10.7554/eLife.60924), in `raw_dataset/ParD3_3Site_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner exports `W_ParE2` minus the wild-type ParE2 measurement. ParE3 measurements are omitted from this cleaner; see the Antitoxin ParD3 Epistasis Dataset above for the existing CoVES ParE3 assay.
+Place `GSE153897_Variant_fitness.csv.gz` from [GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897), published with [Lite et al.](https://doi.org/10.7554/eLife.60924), in `raw_dataset/ParD3_ParE2_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner exports `W_ParE2` minus the wild-type ParE2 measurement. ParE3 measurements are omitted from this cleaner; see the Antitoxin ParD3 Epistasis Dataset above for the existing CoVES ParE3 assay.
 
 ```python
 import multiprocessing
@@ -723,16 +723,16 @@ import mutcleaner
 
 def main():
     # File settings
-    dataset_filepath = Path("raw_dataset/ParD3_3Site_Dataset/GSE153897_Variant_fitness.csv.gz")
-    artifact_dir = Path("logs/ParD3_3Site_Dataset")
+    dataset_filepath = Path("raw_dataset/ParD3_ParE2_Dataset/GSE153897_Variant_fitness.csv.gz")
+    artifact_dir = Path("logs/ParD3_ParE2_Dataset")
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
     # Clean data
-    pard3_3site_cleaning_pipeline = mutcleaner.cleaners.create_pard3_3site_cleaner(dataset_filepath, config=None)
-    pard3_3site_cleaning_pipeline, pard3_3site_dataset = mutcleaner.cleaners.clean_pard3_3site_dataset(pard3_3site_cleaning_pipeline)
+    pard3_pare2_cleaning_pipeline = mutcleaner.cleaners.create_pard3_pare2_cleaner(dataset_filepath, config=None)
+    pard3_pare2_cleaning_pipeline, pard3_pare2_dataset = mutcleaner.cleaners.clean_pard3_pare2_dataset(pard3_pare2_cleaning_pipeline)
 
     # Save data
-    pard3_3site_dataset.metadata.update({
+    pard3_pare2_dataset.metadata.update({
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.7554/eLife.60924",
         "source_url": "https://doi.org/10.7554/eLife.60924",
@@ -745,11 +745,11 @@ def main():
         "label_direction": "higher_is_more",
         "assay": "ParE2 neutralization by pooled growth selection"
     })
-    pard3_3site_dataset.save("cleaned_dataset/cleaned_ParD3_3Site_Dataset", save_type="mutcleaner")
-    pard3_3site_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+    pard3_pare2_dataset.save("cleaned_dataset/cleaned_ParD3_ParE2_Dataset", save_type="mutcleaner")
+    pard3_pare2_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
     # Export artifacts as CSV
-    for artifact_name, artifact_df in pard3_3site_cleaning_pipeline.artifacts.items():
+    for artifact_name, artifact_df in pard3_pare2_cleaning_pipeline.artifacts.items():
         artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 
 
@@ -760,7 +760,7 @@ if __name__ == "__main__":
 
 ### Advanced Settings
 
-See {py:class}`mutcleaner.cleaners.ParD3ThreeSiteCleanerConfig` for details.
+See {py:class}`mutcleaner.cleaners.ParD3ParE2CleanerConfig` for details.
 
 ## TrpB Epistasis Dataset
 
