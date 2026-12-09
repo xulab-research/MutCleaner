@@ -1149,39 +1149,141 @@ for artifact_name, artifact_df in artifacts.items():
 See {py:class}`mutcleaner.cleaners.CTXMCleanerConfig` for details.
 
 
-## Src fitness scores
+## Src Fitness Dataset
 
-Use `GSE247740_Fitness_scores.txt.gz` from [GEO GSE247740](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE247740), published by [Beltran et al.](https://doi.org/10.1126/sciadv.aea2726). Run the cleaner for each construct (`FL` or `KD`) and readout (`kinase` or `abundance`). It uses the published scaled values and averages repeat observations of the same variant. Higher kinase fitness reflects lower kinase activity in the toxicity assay.
+### Basic Usage
 
-Both Src cleaners accept the canonical [P12931](https://www.uniprot.org/uniprotkb/P12931/entry) FASTA. The KD reference covers residues 261–536. The FL reference is the canonical 536-residue sequence. Residues 1–267 are supplied by UniProt, and the published variant sequences cover residues 268–536. Exported positions are zero-based within the selected reference.
+Download `GSE247740_Fitness_scores.txt.gz` from the [GEO `GSE247740` supplementary directory](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/) ([Beltran et al.](https://doi.org/10.1126/sciadv.aea2726)) and the canonical 536-aa human c-Src FASTA ([UniProt `P12931`](https://rest.uniprot.org/uniprotkb/P12931.fasta)) into `raw_dataset/Src_Dataset/`, then run the example from the directory containing `raw_dataset/`.
 
-```python
-from mutcleaner.cleaners import clean_src_fitness_dataset, create_src_fitness_cleaner
-
-pipeline = create_src_fitness_cleaner(
-    "GSE247740_Fitness_scores.txt.gz",
-    config={"construct": "KD", "fitness_readout": "kinase"},
-    reference_fasta="P12931.fasta",
-)
-_, dataset = clean_src_fitness_dataset(pipeline)
-dataset.save("output/Src/KD_kinase", save_type="mutcleaner")
-```
-
-## Src MoCHI scores
-
-Use one Activity or Folding weights file from [GEO GSE247740](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE247740) with the matching construct (`FL` or `KD`). The cleaner exports `mean_kcal/mol` and maps the MoCHI mutation positions to the selected reference. The input file identifies the trait.
+Run the cleaner for each experimental construct (`FL` for full-length residues 1–536, or `KD` for the truncated kinase domain residues D261–L536) and scaled DiMSum readout (`kinase` for yeast activity-dependent toxicity, or `abundance` for sPCA/aPCA). Higher `kinase` fitness reflects lower kinase activity (`higher_is_less`), whereas higher `abundance` fitness reflects higher soluble abundance (`higher_is_more`). Note that the `KD` toxicity plasmid (`pTB112`) adds an N-terminal initiator `Met` before `D261`, sPCA/aPCA constructs include DHFR fusions, mutations in all blocks cover `E268–L536` (exported as zero-based indices under `c-Src_full_length_UNIPROT_P12931` or `c-Src_KD_D261_L536_UNIPROT_P12931`), repeated observations across blocks or genetic backgrounds are combined via unweighted arithmetic mean (whereas the paper's validation script applies inverse-variance weighting by `*_sigma_scaled`), and all non-WT non-stop finite variants (including the unstable `L494P` background excluded prior to MoCHI fitting) are retained.
 
 ```python
-from mutcleaner.cleaners import clean_src_mochi_dataset, create_src_mochi_cleaner
+from pathlib import Path
 
-pipeline = create_src_mochi_cleaner(
-    "GSE247740_FL_weights_Folding.txt.gz",
-    config={"construct": "FL"},
-    reference_fasta="P12931.fasta",
+import mutcleaner
+
+ASSAYS = (
+    ("FL", "kinase"),
+    ("FL", "abundance"),
+    ("KD", "kinase"),
+    ("KD", "abundance")
 )
-_, dataset = clean_src_mochi_dataset(pipeline)
-dataset.save("output/Src/FL_Folding", save_type="mutcleaner")
+
+REFERENCE_SCOPES = {
+    "FL": "Full-length c-Src, residues 1-536 (mutated positions 268-536)",
+    "KD": "Kinase domain c-Src, residues D261-L536 (mutated positions 268-536)"
+}
+
+# File settings
+dataset_filepath = Path("raw_dataset/Src_Dataset/GSE247740_Fitness_scores.txt.gz")
+reference_fasta = Path("raw_dataset/Src_Dataset/P12931.fasta")
+
+for construct, readout in ASSAYS:
+    assay_slug = f"{construct}_{readout}"
+    source_column = f"{construct}_{readout}_fitness_scaled"
+    kinase = readout == "kinase"
+    artifact_dir = Path("logs/Src_Fitness_Dataset") / assay_slug
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    src_fitness_pipeline = mutcleaner.cleaners.create_src_fitness_cleaner(dataset_filepath, config={"construct": construct, "fitness_readout": readout}, reference_fasta=reference_fasta)
+    src_fitness_pipeline, src_fitness_dataset = mutcleaner.cleaners.clean_src_fitness_dataset(src_fitness_pipeline)
+
+    # Save data
+    src_fitness_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1126/sciadv.aea2726",
+        "source_url": "https://doi.org/10.1126/sciadv.aea2726",
+        "source_data_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/GSE247740_Fitness_scores.txt.gz",
+        "source_table": "GSE247740_Fitness_scores.txt.gz",
+        "source_column": source_column,
+        "reference_scope": REFERENCE_SCOPES[construct],
+        "reference_accession": "UniProt P12931",
+        "measured_property": "Activity" if kinase else "Expression",
+        "measurement_type": "Published block-scaled DiMSum fitness, averaged for repeated variants",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_less" if kinase else "higher_is_more",
+        "assay": f"{construct} " + ("kinase toxicity" if kinase else "protein abundance")
+    })
+    src_fitness_dataset.save(f"cleaned_dataset/cleaned_Src_Fitness_Dataset/{assay_slug}", save_type="mutcleaner")
+    src_fitness_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in src_fitness_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.SrcFitnessCleanerConfig` for details.
+
+## Src MoCHI Dataset
+
+### Basic Usage
+
+Download the four MoCHI weight files (`GSE247740_FL_weights_Activity.txt.gz`, `GSE247740_FL_weights_Folding.txt.gz`, `GSE247740_KD_weights_Activity.txt.gz`, and `GSE247740_KD_weights_Folding.txt.gz`) from the [GEO `GSE247740` supplementary directory](https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/) alongside `P12931.fasta` into `raw_dataset/Src_Dataset/`.
+
+The cleaner validates `trait_name` (`Activity` or `Folding`) and construct consistency, extracts `mean_kcal/mol` (MoCHI-inferred additive free-energy changes ΔΔG, where lower values indicate higher activity or greater stability, `lower_is_more`), maps positions relative to `E268` onto zero-based indices within the selected `FL` (`1–536`) or `KD` (`D261–L536`) reference, and exports all 5,111 single substitutions per file.
+
+```python
+from pathlib import Path
+
+import mutcleaner
+
+ASSAYS = (
+    ("FL", "Activity"),
+    ("FL", "Folding"),
+    ("KD", "Activity"),
+    ("KD", "Folding")
+)
+
+REFERENCE_SCOPES = {
+    "FL": "Full-length c-Src, residues 1-536 (mutated positions 268-536)",
+    "KD": "Kinase domain c-Src, residues D261-L536 (mutated positions 268-536)"
+}
+
+# File settings
+source_dir = Path("raw_dataset/Src_Dataset")
+reference_fasta = source_dir / "P12931.fasta"
+
+for construct, trait in ASSAYS:
+    assay_slug = f"{construct}_{trait}"
+    source_table = f"GSE247740_{construct}_weights_{trait}.txt.gz"
+    dataset_filepath = source_dir / source_table
+    artifact_dir = Path("logs/Src_MoCHI_Dataset") / assay_slug
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    src_mochi_pipeline = mutcleaner.cleaners.create_src_mochi_cleaner(dataset_filepath, config={"construct": construct}, reference_fasta=reference_fasta)
+    src_mochi_pipeline, src_mochi_dataset = mutcleaner.cleaners.clean_src_mochi_dataset(src_mochi_pipeline)
+
+    # Save data
+    src_mochi_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1126/sciadv.aea2726",
+        "source_url": "https://doi.org/10.1126/sciadv.aea2726",
+        "source_data_url": f"https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/{source_table}",
+        "source_table": source_table,
+        "source_column": "mean_kcal/mol",
+        "reference_scope": REFERENCE_SCOPES[construct],
+        "reference_accession": "UniProt P12931",
+        "measured_property": "Stability" if trait == "Folding" else "Activity",
+        "measurement_type": "MoCHI mean additive free-energy change relative to wild type (ΔΔG)",
+        "label_unit": "kcal/mol",
+        "label_direction": "lower_is_more",
+        "assay": f"{construct} MoCHI {trait}"
+    })
+    src_mochi_dataset.save(f"cleaned_dataset/cleaned_Src_MoCHI_Dataset/{assay_slug}", save_type="mutcleaner")
+    src_mochi_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in src_mochi_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.SrcMoCHICleanerConfig` for details.
 
 ## RBD-ACE2 Dataset
 
