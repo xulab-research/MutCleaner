@@ -14,6 +14,7 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
     apply_mutations_to_sequences,
     convert_data_types,
     convert_to_mutation_dataset_format,
@@ -22,7 +23,7 @@ from .basic_cleaners import (
     merge_columns,
     read_dataset
 )
-from .kras_custom_cleaners import KRAS_DDG_ASSAYS, add_kras_reference
+from .kras_custom_cleaners import KRAS4B_SEQUENCE, KRAS_DDG_ASSAYS
 
 __all__ = ["KRASDDGCleanerConfig", "create_kras_ddg_cleaner", "clean_kras_ddg_dataset"]
 
@@ -46,6 +47,10 @@ class KRASDDGCleanerConfig(BaseCleanerConfig):
         column names.
     type_conversions : dict of str to Any
         Data type conversion specifications for standardized columns.
+    columns_to_add : dict of str to str
+        Constant columns added to the table, providing the protein identifier
+        and full-length 188-aa human KRAS4B wild-type sequence (UniProt
+        ``P01116-2``).
     filters : dict of str to Callable
         Filter conditions retaining finite numeric free-energy changes.
     drop_na_columns : list of str
@@ -75,6 +80,12 @@ class KRASDDGCleanerConfig(BaseCleanerConfig):
         "position": "Int64"
     })
 
+    # Constant protein name and full-length 188-aa human KRAS4B (UniProt P01116-2) wild-type sequence
+    columns_to_add: dict[str, str] = field(default_factory=lambda: {
+        "name": "KRAS4B",
+        "wt_seq": KRAS4B_SEQUENCE
+    })
+
     # Data filtering configuration
     filters: dict[str, Callable[[pd.Series], pd.Series]] = field(default_factory=lambda: {
         "label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")
@@ -95,7 +106,7 @@ class KRASDDGCleanerConfig(BaseCleanerConfig):
         Raises
         ------
         ValueError
-            If ``assay`` is unsupported or ``column_mapping`` is invalid.
+            If ``assay``, ``column_mapping``, or ``columns_to_add`` is invalid.
         """
         super().validate()
         if self.assay not in KRAS_DDG_ASSAYS:
@@ -107,11 +118,16 @@ class KRASDDGCleanerConfig(BaseCleanerConfig):
             raise ValueError("KRASDDG column_mapping output names must be non-empty strings")
         if len(mapped_names) != 5:
             raise ValueError("KRASDDG column_mapping output names must be distinct")
-        if mapped_names.intersection({"name", "wt_seq", "mut_info", "mut_seq", "error_message"}):
-            raise ValueError("KRASDDG column_mapping output names collide with internal pipeline columns")
+        if not {"name", "wt_seq"}.issubset(self.columns_to_add):
+            raise ValueError("KRASDDG columns_to_add must define 'name' and 'wt_seq'")
+        if not all(isinstance(value, str) and value.strip() for value in self.columns_to_add.values()):
+            raise ValueError("KRASDDG columns_to_add values must be non-empty strings")
+        reserved = {"mut_info", "mut_seq", "error_message"} | set(self.columns_to_add)
+        if mapped_names.intersection(reserved):
+            raise ValueError("KRASDDG column_mapping output names collide with added or internal columns")
 
 
-def create_kras_ddg_cleaner(data_path: str | Path, config: KRASDDGCleanerConfig | dict[str, Any] | str | Path | None, *, reference_fasta: str | Path) -> Pipeline:
+def create_kras_ddg_cleaner(data_path: str | Path, config: KRASDDGCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for one Weng et al. Table S5 KRAS free-energy assay.
 
     Parameters
@@ -122,9 +138,6 @@ def create_kras_ddg_cleaner(data_path: str | Path, config: KRASDDGCleanerConfig 
     config : KRASDDGCleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
-    reference_fasta : str or Path
-        Path to a FASTA file containing full-length KRAS4B (UniProt
-        ``P01116-2``, 188 aa) or its residues 2-188 fragment.
 
     Returns
     -------
@@ -133,8 +146,6 @@ def create_kras_ddg_cleaner(data_path: str | Path, config: KRASDDGCleanerConfig 
     """
     if not isinstance(data_path, (str, Path)):
         raise TypeError("data_path must be a str or Path")
-    if not isinstance(reference_fasta, (str, Path)):
-        raise TypeError("reference_fasta must be a str or Path")
 
     if config is None:
         config = KRASDDGCleanerConfig()
@@ -197,8 +208,9 @@ def create_kras_ddg_cleaner(data_path: str | Path, config: KRASDDGCleanerConfig 
             drop_na_columns=None
         )
         .delayed_then(
-            add_kras_reference,
-            reference_fasta=reference_fasta
+            add_columns,
+            columns_to_add=config.columns_to_add,
+            overwrite=True
         )
         .delayed_then(
             apply_mutations_to_sequences,

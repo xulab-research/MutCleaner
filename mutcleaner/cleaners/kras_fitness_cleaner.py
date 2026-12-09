@@ -14,6 +14,7 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
     average_labels_by_name,
     convert_data_types,
     convert_to_mutation_dataset_format,
@@ -51,6 +52,10 @@ class KRASFitnessCleanerConfig(BaseCleanerConfig):
         ``nor_fitness``) to standardized pipeline column names.
     type_conversions : dict of str to Any
         Data type conversion specifications for standardized columns.
+    columns_to_add : dict of str to str
+        Constant columns added to the table, providing the protein identifier
+        and full-length 188-aa human KRAS4B wild-type sequence (UniProt
+        ``P01116-2``).
     filters : dict of str to Callable
         Filter conditions retaining non-wild-type variants with finite numeric
         fitness scores.
@@ -78,6 +83,12 @@ class KRASFitnessCleanerConfig(BaseCleanerConfig):
     # Type conversion configuration
     type_conversions: dict[str, Any] = field(default_factory=lambda: {"label": float})
 
+    # Constant protein name and full-length 188-aa human KRAS4B (UniProt P01116-2) wild-type sequence
+    columns_to_add: dict[str, str] = field(default_factory=lambda: {
+        "name": "KRAS4B",
+        "wt_seq": KRAS4B_SEQUENCE
+    })
+
     # Data filtering configuration
     filters: dict[str, Callable[[pd.Series], pd.Series]] = field(default_factory=lambda: {
         "mut_seq": lambda sequences: sequences.ne(KRAS4B_SEQUENCE),
@@ -102,7 +113,7 @@ class KRASFitnessCleanerConfig(BaseCleanerConfig):
         Raises
         ------
         ValueError
-            If ``assay`` is unsupported or ``column_mapping`` is invalid.
+            If ``assay``, ``column_mapping``, or ``columns_to_add`` is invalid.
         """
         super().validate()
         if self.assay not in KRAS_FITNESS_ASSAYS:
@@ -114,11 +125,16 @@ class KRASFitnessCleanerConfig(BaseCleanerConfig):
             raise ValueError("KRASFitness column_mapping output names must be non-empty strings")
         if len(mapped_names) != 3:
             raise ValueError("KRASFitness column_mapping output names must be distinct")
-        if mapped_names.intersection({"name", "wt_seq", "inferred_mutations", "error_message"}):
-            raise ValueError("KRASFitness column_mapping output names collide with internal pipeline columns")
+        if not {"name", "wt_seq"}.issubset(self.columns_to_add):
+            raise ValueError("KRASFitness columns_to_add must define 'name' and 'wt_seq'")
+        if not all(isinstance(value, str) and value.strip() for value in self.columns_to_add.values()):
+            raise ValueError("KRASFitness columns_to_add values must be non-empty strings")
+        reserved = {"inferred_mutations", "error_message"} | set(self.columns_to_add)
+        if mapped_names.intersection(reserved):
+            raise ValueError("KRASFitness column_mapping output names collide with added or internal columns")
 
 
-def create_kras_fitness_cleaner(data_path: str | Path, config: KRASFitnessCleanerConfig | dict[str, Any] | str | Path | None, *, reference_fasta: str | Path) -> Pipeline:
+def create_kras_fitness_cleaner(data_path: str | Path, config: KRASFitnessCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for one Weng et al. Table S4 KRAS binding fitness assay.
 
     Parameters
@@ -129,9 +145,6 @@ def create_kras_fitness_cleaner(data_path: str | Path, config: KRASFitnessCleane
     config : KRASFitnessCleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
-    reference_fasta : str or Path
-        Path to a FASTA file containing full-length KRAS4B (UniProt
-        ``P01116-2``, 188 aa) or its residues 2-188 fragment.
 
     Returns
     -------
@@ -140,8 +153,6 @@ def create_kras_fitness_cleaner(data_path: str | Path, config: KRASFitnessCleane
     """
     if not isinstance(data_path, (str, Path)):
         raise TypeError("data_path must be a str or Path")
-    if not isinstance(reference_fasta, (str, Path)):
-        raise TypeError("reference_fasta must be a str or Path")
 
     if config is None:
         config = KRASFitnessCleanerConfig()
@@ -171,7 +182,7 @@ def create_kras_fitness_cleaner(data_path: str | Path, config: KRASFitnessCleane
         )
         .delayed_then(
             prepare_kras_fitness,
-            reference_fasta=reference_fasta,
+            reference=config.columns_to_add["wt_seq"],
             assay=config.assay,
             assay_column=assay_column,
             sequence_column=mut_seq_column
@@ -183,6 +194,11 @@ def create_kras_fitness_cleaner(data_path: str | Path, config: KRASFitnessCleane
             optimize_memory=False,
             use_batch_processing=False,
             chunk_size=10000
+        )
+        .delayed_then(
+            add_columns,
+            columns_to_add=config.columns_to_add,
+            overwrite=True
         )
         .delayed_then(
             filter_and_clean_data,

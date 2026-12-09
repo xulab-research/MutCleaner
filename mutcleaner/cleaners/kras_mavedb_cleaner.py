@@ -14,6 +14,7 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
+    add_columns,
     average_labels_by_name,
     convert_data_types,
     convert_to_mutation_dataset_format,
@@ -37,10 +38,14 @@ class KRASMaveDBCleanerConfig(BaseCleanerConfig):
     Attributes
     ----------
     column_mapping : dict of str to str
-        Mapping from prepared MaveDB table columns (``name``, ``wt_seq``,
-        ``aa_seq``, ``score``) to standardized pipeline column names.
+        Mapping from prepared MaveDB table columns (``aa_seq``, ``score``) to
+        standardized pipeline column names.
     type_conversions : dict of str to Any
         Data type conversion specifications for standardized columns.
+    columns_to_add : dict of str to str
+        Constant columns added to the table, providing the protein identifier
+        and full-length 188-aa human KRAS4B wild-type sequence (UniProt
+        ``P01116-2``).
     filters : dict of str to Callable
         Filter conditions retaining non-wild-type variants with finite numeric
         binding fitness scores.
@@ -57,14 +62,18 @@ class KRASMaveDBCleanerConfig(BaseCleanerConfig):
 
     # Column mapping configuration
     column_mapping: dict[str, str] = field(default_factory=lambda: {
-        "name": "name",
-        "wt_seq": "wt_seq",
         "aa_seq": "mut_seq",
         "score": "label"
     })
 
     # Type conversion configuration
     type_conversions: dict[str, Any] = field(default_factory=lambda: {"label": float})
+
+    # Constant protein name and full-length 188-aa human KRAS4B (UniProt P01116-2) wild-type sequence
+    columns_to_add: dict[str, str] = field(default_factory=lambda: {
+        "name": "KRAS4B",
+        "wt_seq": KRAS4B_SEQUENCE
+    })
 
     # Data filtering configuration
     filters: dict[str, Callable[[pd.Series], pd.Series]] = field(default_factory=lambda: {
@@ -90,35 +99,38 @@ class KRASMaveDBCleanerConfig(BaseCleanerConfig):
         Raises
         ------
         ValueError
-            If ``column_mapping`` is missing required columns, contains empty
-            or duplicate output names, or collides with internal columns.
+            If ``column_mapping`` or ``columns_to_add`` is invalid.
         """
         super().validate()
-        if self.column_mapping.keys() != {"name", "wt_seq", "aa_seq", "score"}:
-            raise ValueError("KRASMaveDB column_mapping must define 'name', 'wt_seq', 'aa_seq', and 'score'")
+        if self.column_mapping.keys() != {"aa_seq", "score"}:
+            raise ValueError("KRASMaveDB column_mapping must define 'aa_seq' and 'score'")
         mapped_names = set(self.column_mapping.values())
         if not all(isinstance(value, str) and value.strip() for value in mapped_names):
             raise ValueError("KRASMaveDB column_mapping output names must be non-empty strings")
-        if len(mapped_names) != 4:
+        if len(mapped_names) != 2:
             raise ValueError("KRASMaveDB column_mapping output names must be distinct")
-        if mapped_names.intersection({"inferred_mutations", "error_message"}):
-            raise ValueError("KRASMaveDB column_mapping output names collide with internal pipeline columns")
+        if not {"name", "wt_seq"}.issubset(self.columns_to_add):
+            raise ValueError("KRASMaveDB columns_to_add must define 'name' and 'wt_seq'")
+        if not all(isinstance(value, str) and value.strip() for value in self.columns_to_add.values()):
+            raise ValueError("KRASMaveDB columns_to_add values must be non-empty strings")
+        reserved = {"inferred_mutations", "error_message"} | set(self.columns_to_add)
+        if mapped_names.intersection(reserved):
+            raise ValueError("KRASMaveDB column_mapping output names collide with added or internal columns")
 
 
-def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerConfig | dict[str, Any] | str | Path | None, *, reference_fasta: str | Path) -> Pipeline:
+def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for the three KRAS MaveDB DARPin K27 block CSVs.
 
     Parameters
     ----------
     data_path : str or Path
-        Directory containing ``a-12_K27_block1.csv``, ``a-11_K27_block2.csv``,
-        and ``a-10_K27_block3.csv`` from MaveDB ``urn:mavedb:00000115``.
+        Directory containing ``urn_mavedb_00000115-a-12_scores.csv``,
+        ``urn_mavedb_00000115-a-11_scores.csv``, and
+        ``urn_mavedb_00000115-a-10_scores.csv`` from MaveDB
+        ``urn:mavedb:00000115``.
     config : KRASMaveDBCleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
-    reference_fasta : str or Path
-        Path to a FASTA file containing full-length KRAS4B (UniProt
-        ``P01116-2``, 188 aa) or its residues 2-188 fragment.
 
     Returns
     -------
@@ -127,8 +139,6 @@ def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerC
     """
     if not isinstance(data_path, (str, Path)):
         raise TypeError("data_path must be a str or Path")
-    if not isinstance(reference_fasta, (str, Path)):
-        raise TypeError("reference_fasta must be a str or Path")
 
     if config is None:
         config = KRASMaveDBCleanerConfig()
@@ -139,8 +149,6 @@ def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerC
     elif not isinstance(config, KRASMaveDBCleanerConfig):
         raise TypeError("config must be a KRASMaveDBCleanerConfig, dict, JSON path or None")
 
-    name_column = config.column_mapping["name"]
-    wt_seq_column = config.column_mapping["wt_seq"]
     mut_seq_column = config.column_mapping["aa_seq"]
     label_column = config.column_mapping["score"]
 
@@ -148,7 +156,7 @@ def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerC
     pipeline = (
         pipeline.delayed_then(
             read_k27_scores,
-            reference_fasta=reference_fasta
+            reference=config.columns_to_add["wt_seq"]
         )
         .delayed_then(
             extract_and_rename_columns,
@@ -164,6 +172,11 @@ def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerC
             chunk_size=10000
         )
         .delayed_then(
+            add_columns,
+            columns_to_add=config.columns_to_add,
+            overwrite=True
+        )
+        .delayed_then(
             filter_and_clean_data,
             filters=config.filters,
             exclude_patterns=config.exclude_patterns,
@@ -177,7 +190,7 @@ def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerC
         )
         .delayed_then(
             infer_mutations_from_sequences,
-            wt_sequence_column=wt_seq_column,
+            wt_sequence_column="wt_seq",
             mut_sequence_column=mut_seq_column,
             mutation_sep=",",
             sequence_type="protein",
@@ -188,9 +201,9 @@ def create_kras_mavedb_cleaner(data_path: str | Path, config: KRASMaveDBCleanerC
         )
         .delayed_then(
             convert_to_mutation_dataset_format,
-            name_column=name_column,
+            name_column="name",
             mutation_column="inferred_mutations",
-            sequence_column=wt_seq_column,
+            sequence_column="wt_seq",
             mutated_sequence_column=mut_seq_column,
             sequence_type="protein",
             label_column=label_column,
