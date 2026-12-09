@@ -85,10 +85,15 @@ from .codon_dms_substitutions_cleaner import (
     create_codon_dms_substitutions_cleaner,
     clean_codon_dms_substitutions_dataset,
 )
-from .src_cleaner import (
-    SrcCleanerConfig,
-    create_src_cleaner,
-    clean_src_dataset,
+from .src_fitness_cleaner import (
+    SrcFitnessCleanerConfig,
+    create_src_fitness_cleaner,
+    clean_src_fitness_dataset,
+)
+from .src_mochi_cleaner import (
+    SrcMoCHICleanerConfig,
+    create_src_mochi_cleaner,
+    clean_src_mochi_dataset,
 )
 from .codon_human_myoglobin_cleaner import (
     CodonHumanMyoglobinCleanerConfig,
@@ -148,9 +153,12 @@ __all__ = [
     "CodonDMSSubstitutionsCleanerConfig",
     "create_codon_dms_substitutions_cleaner",
     "clean_codon_dms_substitutions_dataset",
-    "SrcCleanerConfig",
-    "create_src_cleaner",
-    "clean_src_dataset",
+    "SrcFitnessCleanerConfig",
+    "create_src_fitness_cleaner",
+    "clean_src_fitness_dataset",
+    "SrcMoCHICleanerConfig",
+    "create_src_mochi_cleaner",
+    "clean_src_mochi_dataset",
     "CodonHumanMyoglobinCleanerConfig",
     "create_codon_human_myoglobin_cleaner",
     "clean_codon_human_myoglobin_dataset",
