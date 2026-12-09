@@ -302,6 +302,54 @@ for artifact_name, artifact_df in artifacts.items():
 ### Advanced Settings
 See {py:class}`mutcleaner.cleaners.CDNAProteolysisCleanerConfig` for details.
 
+## KRAS binding fitness (Table S4)
+
+Use worksheet `TableS4` in Supplementary Table 5 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). The fitness cleaner takes the published `nor_fitness` column, restores the reference suffix for truncated full-length RAF1 assay sequences, and averages repeated measurements within an assay. It supports six assays from Table S4. Use the separate MaveDB cleaner for K27 fitness. Pass the original assay name in `config["assay"]` to clean one assay at a time. The default is `BindingPCA RAF1RBD`.
+
+All three KRAS cleaners accept a full [KRAS4B reference](https://www.uniprot.org/uniprotkb/P01116/entry) or a FASTA with residues 2–188. They export all 188 residues with zero-based indices and the reference ID `KRAS4B`.
+
+```python
+from mutcleaner.cleaners import clean_kras_fitness_dataset, create_kras_fitness_cleaner
+
+pipeline = create_kras_fitness_cleaner("Supplementary_Table_5.xlsx", reference_fasta="KRAS4B.fasta")
+_, dataset = clean_kras_fitness_dataset(pipeline)
+dataset.save("output/KRAS/fitness_nor/BindingPCA_RAF1RBD", save_type="mutcleaner")
+```
+
+## KRAS DARPin K27 fitness (MaveDB)
+
+For `BindingPCA DARPin K27`, use the three [MaveDB score sets](https://www.mavedb.org/experiment-sets/urn:mavedb:00000115) listed below. The cleaner uses the `score` column from these CSV files in place of the K27 scores in Table S4. This run needs only the CSV directory and reference FASTA.
+
+| Score set | CSV filename |
+| --- | --- |
+| `urn:mavedb:00000115-a-12` | `a-12_K27_block1.csv` |
+| `urn:mavedb:00000115-a-11` | `a-11_K27_block2.csv` |
+| `urn:mavedb:00000115-a-10` | `a-10_K27_block3.csv` |
+
+```python
+from mutcleaner.cleaners import clean_kras_mavedb_dataset, create_kras_mavedb_cleaner
+
+pipeline = create_kras_mavedb_cleaner("mavedb_scores", reference_fasta="KRAS4B.fasta")
+_, dataset = clean_kras_mavedb_dataset(pipeline)
+dataset.save("output/KRAS/fitness_nor/BindingPCA_DARPin_K27", save_type="mutcleaner")
+```
+
+## KRAS free-energy changes (Table S5)
+
+Use worksheet `TableS5` in Supplementary Table 6 of [Weng et al.](https://doi.org/10.1038/s41586-023-06954-0). The free-energy cleaner takes `mean_kcal/mol` for one of eight assays at a time. The default is `folding`. The K27 free-energy scores also come from Table S5.
+
+```python
+from mutcleaner.cleaners import clean_kras_ddg_dataset, create_kras_ddg_cleaner
+
+pipeline = create_kras_ddg_cleaner(
+    "Supplementary_Table_6.xlsx",
+    config={"assay": "folding"},
+    reference_fasta="KRAS4B.fasta",
+)
+_, dataset = clean_kras_ddg_dataset(pipeline)
+dataset.save("output/KRAS/ddG/folding", save_type="mutcleaner")
+```
+
 ## ddG Dataset
 
 ### Basic Usage
