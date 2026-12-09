@@ -2,29 +2,28 @@
 from __future__ import annotations
 
 import logging
-import pandas as pd
-from typing import TYPE_CHECKING
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from .base_config import BaseCleanerConfig
-from .basic_cleaners import (
-    read_dataset,
-    merge_columns,
-    extract_and_rename_columns,
-    filter_and_clean_data,
-    convert_data_types,
-    apply_mutations_to_sequences,
-    add_sequences_to_dataset,
-    convert_to_mutation_dataset_format,
-)
-from .human_domainome_custom_cleaners import (
-    process_domain_positions,
-    extract_domain_sequences,
-)
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
-from ..utils.sequence_io import load_sequences, parse_uniprot_header
+from ..utils.sequence_io import parse_uniprot_header
+from .base_config import BaseCleanerConfig
+from .basic_cleaners import (
+    add_sequences_to_dataset,
+    apply_mutations_to_sequences,
+    convert_data_types,
+    convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    merge_columns,
+    read_dataset
+)
+from .human_domainome_custom_cleaners import (
+    extract_domain_sequences,
+    process_domain_positions
+)
 
 if TYPE_CHECKING:
     from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -141,24 +140,20 @@ class HumanDomainomeSup4CleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_human_domainome_sup4_cleaner(
-    dataset_or_path: Union[str, Path, pd.DataFrame],
-    sequence_source: Union[Dict[str, str], str, Path],
-    config: Optional[Union[HumanDomainomeSup4CleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_human_domainome_sup4_cleaner(data_path: Union[str, Path], sequence_source: Union[Dict[str, str], str, Path], config: Optional[Union[HumanDomainomeSup4CleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create HumanDomainome dataset cleaning pipeline - SupplementaryTable4
 
     Parameters
     ----------
-    dataset_or_path : Union[pd.DataFrame, str, Path]
-        Raw HumanDomainome dataset DataFrame or file path to HumanDomainome
+    data_path : Union[str, Path]
+        File path to the raw HumanDomainome SupplementaryTable4 dataset
         - File: `SupplementaryTable4.txt` from the article
           'Site-saturation mutagenesis of 500 human protein domains'
     sequence_source : Union[Dict[str, str], str, Path]
         Path to file containing UniProt ID to sequence mapping
     config : Optional[Union[HumanDomainomeSup4CleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
-        - HumanDomainomeCleanerConfig object
+        - HumanDomainomeSup4CleanerConfig object
         - Dictionary with configuration parameters (merged with defaults)
         - Path to JSON configuration file (str or Path)
         - None (uses default configuration)
@@ -173,7 +168,7 @@ def create_human_domainome_sup4_cleaner(
     FileNotFoundError
         If data file or sequence dictionary file not found
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
 
@@ -207,6 +202,9 @@ def create_human_domainome_sup4_cleaner(
     ...     config="config.json"
     ... )
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     seq_path_obj = Path(sequence_source)
     if not seq_path_obj.exists():
         raise FileNotFoundError(f"Sequence dictionary file does not exist: {sequence_source}")
@@ -238,45 +236,49 @@ def create_human_domainome_sup4_cleaner(
 
     try:
         # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
+                read_dataset,
+                file_format="tsv"
+            )
+            .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 filter_and_clean_data,
-                drop_na_columns=final_config.drop_na_columns,
+                drop_na_columns=final_config.drop_na_columns
             )
             .delayed_then(
-                process_domain_positions,
+                process_domain_positions
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 merge_columns,
                 columns_to_merge=[
                     final_config.column_mapping.get("uniprot_ID", "uniprot_ID"),
                     "start_pos",
-                    "end_pos",
+                    "end_pos"
                 ],
-                new_column_name="protein_mut_id",
+                new_column_name="protein_mut_id"
             )
             .delayed_then(
                 add_sequences_to_dataset,
                 sequence_source=final_config.sequence_source,
-                name_column=final_config.column_mapping.get("uniprot_ID", "uniprot_ID"),
+                name_column=final_config.column_mapping.get("uniprot_ID", "uniprot_ID")
             )
             .delayed_then(
                 extract_domain_sequences,
                 sequence_column="sequence",
                 start_pos_column="start_pos",
                 end_pos_column="end_pos",
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 apply_mutations_to_sequences,
@@ -286,7 +288,7 @@ def create_human_domainome_sup4_cleaner(
                 mutation_sep=",",
                 offset=0,
                 sequence_type="protein",
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -294,15 +296,9 @@ def create_human_domainome_sup4_cleaner(
                 mutation_column="mut_info",
                 sequence_column="sequence",
                 label_column=final_config.primary_label_column,
-                offset=0,  # After process_domain_positions, positions are 0-based
+                offset=0  # After process_domain_positions, positions are 0-based
             )
         )
-
-        # Create pipeline based on dataset_or_path type
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0, file_format="tsv")
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, " f"got {type(dataset_or_path)}")
 
         return pipeline
 

@@ -1,26 +1,25 @@
 from __future__ import annotations
 
-import pandas as pd
-from typing import TYPE_CHECKING
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-import logging
+from typing import TYPE_CHECKING
 
-from .base_config import BaseCleanerConfig
-from .basic_cleaners import (
-    read_dataset,
-    extract_and_rename_columns,
-    filter_and_clean_data,
-    convert_data_types,
-    add_columns,
-    validate_mutations,
-    average_labels_by_name,
-    convert_to_mutation_dataset_format,
-    apply_mutations_to_sequences,
-)
-from .ctxm_custom_cleaners import expand_mutations, map_ambler_positions
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
+from .base_config import BaseCleanerConfig
+from .basic_cleaners import (
+    add_columns,
+    apply_mutations_to_sequences,
+    average_labels_by_name,
+    convert_data_types,
+    convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    read_dataset,
+    validate_mutations
+)
+from .ctxm_custom_cleaners import expand_mutations, map_ambler_positions
 
 if TYPE_CHECKING:
     from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -156,16 +155,13 @@ class CTXMCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_ctxm_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[CTXMCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_ctxm_cleaner(data_path: Union[str, Path], config: Optional[Union[CTXMCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create CTXM dataset cleaning pipeline
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to CTXM dataset.
+    data_path : Union[str, Path]
+        File path to the raw CTXM dataset.
     config : Optional[Union[CTXMCleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
         - CTXMCleanerConfig object
@@ -181,10 +177,13 @@ def create_ctxm_cleaner(
     Raises
     ------
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle configuration parameter
     if config is None:
         final_config = CTXMCleanerConfig()
@@ -206,45 +205,51 @@ def create_ctxm_cleaner(
 
     try:
         # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
                 read_dataset,
-                sep=r"\s+",
+                sep=r"\s+"
             )
-            .delayed_then(filter_and_clean_data, filters=final_config.filters)
             .delayed_then(
-                expand_mutations,
+                filter_and_clean_data,
+                filters=final_config.filters
+            )
+            .delayed_then(
+                expand_mutations
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
-            .delayed_then(convert_data_types, type_conversions=final_config.type_conversions)
+            .delayed_then(
+                convert_data_types,
+                type_conversions=final_config.type_conversions
+            )
             .delayed_then(
                 add_columns,
                 columns_to_add={
                     "name": final_config.wt_name,
-                    "wt_seq": final_config.wt_sequence,
-                },
+                    "wt_seq": final_config.wt_sequence
+                }
             )
             .delayed_then(
                 map_ambler_positions,
                 mapping=final_config.ambler_to_seq_mapping,
-                mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
+                mutation_column=final_config.column_mapping.get("mut_info", "mut_info")
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
                 offset=1,
-                num_workers=final_config.validate_mut_workers,
+                num_workers=final_config.validate_mut_workers
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=final_config.column_mapping.get("mut_info", "mut_info"),
-                label_columns=final_config.label_columns,
+                label_columns=final_config.label_columns
             )
             .delayed_then(
                 apply_mutations_to_sequences,
@@ -252,7 +257,7 @@ def create_ctxm_cleaner(
                 name_column="name",
                 mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
                 offset=0,
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -261,7 +266,7 @@ def create_ctxm_cleaner(
                 sequence_column="wt_seq",
                 mutated_sequence_column="mut_seq",
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
 

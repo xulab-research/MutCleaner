@@ -2,26 +2,24 @@
 from __future__ import annotations
 
 import copy
-import pandas as pd
-from typing import TYPE_CHECKING
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-import logging
-
-from .base_config import BaseCleanerConfig
-from .basic_cleaners import (
-    read_dataset,
-    split_columns,
-    merge_columns,
-    extract_and_rename_columns,
-    infer_mutations_from_sequences,
-    convert_data_types,
-    aggregate_labels_by_name,
-    convert_to_mutation_dataset_format,
-)
+from typing import TYPE_CHECKING
 
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
+from .base_config import BaseCleanerConfig
+from .basic_cleaners import (
+    aggregate_labels_by_name,
+    convert_data_types,
+    convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
+    infer_mutations_from_sequences,
+    merge_columns,
+    read_dataset,
+    split_columns
+)
 
 if TYPE_CHECKING:
     from typing import Any, Dict, List, Literal, Optional, Tuple, Union
@@ -132,16 +130,13 @@ class DdgDtmCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_ddg_dtm_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[DdgDtmCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_ddg_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[DdgDtmCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create ddG-dTm dataset cleaning pipeline
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to ddG-dTm dataset.
+    data_path : Union[str, Path]
+        File path to the raw ddG or dTm dataset.
     config : Optional[Union[DdgDtmCleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
         - DdgDtmCleanerConfig object
@@ -157,18 +152,17 @@ def create_ddg_dtm_cleaner(
     Raises
     ------
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
 
     Notes
     -----
     Label columns (dTm or ddG) are automatically detected and added to the pipeline.
-
-    Examples
-    --------
-
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle configuration parameter
     if config is None:
         final_config = DdgDtmCleanerConfig()
@@ -188,40 +182,34 @@ def create_ddg_dtm_cleaner(
     logger.info(f"ddG-dTm dataset will cleaning with pipeline: {final_config.pipeline_name}")
     logger.debug(f"Configuration:\n{final_config.get_summary()}")
 
-    def _detect_label_columns(data: pd.DataFrame) -> str:
-        colnames = data.columns
-        if "dTm" in colnames or "ddG" in colnames:
-            label_col = "dTm" if "dTm" in colnames else "ddG"
-            return label_col
+    try:
+        # Detect label columns
+        suffix = Path(data_path).suffix.lstrip(".").lower()
+        header_df = read_dataset(data_path) if suffix == "parquet" else read_dataset(data_path, nrows=0)
+        colnames = header_df.columns
+        if "dTm" in colnames:
+            label_col = "dTm"
+        elif "ddG" in colnames:
+            label_col = "ddG"
         else:
             raise ValueError("No dTm or ddG columns found in the dataset")
-
-    try:
-        # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
-
-        # Detect label columns
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.then(read_dataset)
-            if pipeline.data is not None:
-                label_col = _detect_label_columns(pipeline.data)
-            else:
-                raise ValueError("No data found in the dataset")
-        elif isinstance(dataset_or_path, pd.DataFrame):
-            label_col = _detect_label_columns(dataset_or_path)
-        else:
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
         final_config.column_mapping.update({label_col: "label"})
         if label_col == "ddG":
             # Add temp configuration for ddG
             final_config.column_mapping.update({"temp": "temp"})
             final_config.nearest_by.append(("temp", 25))
 
+        # Create pipeline
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
+
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
+                read_dataset
+            )
+            .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 split_columns,
@@ -229,32 +217,35 @@ def create_ddg_dtm_cleaner(
                 new_column_names=["__rcsb", "__accession", "__chain", "__other"],
                 separator="_",
                 max_splits=3,
-                drop_original=True,
+                drop_original=True
             )
             .delayed_then(
                 merge_columns,
                 columns_to_merge=["__rcsb", "__accession", "__chain"],
                 new_column_name=final_config.column_mapping.get("name", "name"),
                 separator="_",
-                drop_original=True,
+                drop_original=True
             )
             .delayed_then(
                 infer_mutations_from_sequences,
                 wt_sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mut_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
-                num_workers=final_config.infer_mut_workers,
+                num_workers=final_config.infer_mut_workers
             )
-            .delayed_then(convert_data_types, type_conversions=final_config.type_conversions)
+            .delayed_then(
+                convert_data_types,
+                type_conversions=final_config.type_conversions
+            )
             .delayed_then(
                 aggregate_labels_by_name,
                 name_columns=[
                     final_config.column_mapping.get("name", "name"),
-                    "inferred_mutations",
+                    "inferred_mutations"
                 ],
                 label_columns=final_config.label_columns,
                 remove_origin_columns=True,
                 strategy=final_config.aggregation_strategy,
-                nearest_by=final_config.nearest_by,
+                nearest_by=final_config.nearest_by
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -263,7 +254,7 @@ def create_ddg_dtm_cleaner(
                 sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mutated_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
 

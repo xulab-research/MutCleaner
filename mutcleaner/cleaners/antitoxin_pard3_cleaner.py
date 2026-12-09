@@ -134,19 +134,16 @@ class AntitoxinParD3CleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_antitoxin_pard3_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[AntitoxinParD3CleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_antitoxin_pard3_cleaner(data_path: Union[str, Path], config: Optional[Union[AntitoxinParD3CleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create Antitoxin dataset cleaning pipeline
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to Antitoxin dataset.
-    config : Optional[Union[AntitoxinCleanerConfig, Dict[str, Any], str, Path]]
+    data_path : Union[str, Path]
+        File path to the raw Antitoxin dataset.
+    config : Optional[Union[AntitoxinParD3CleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
-        - AntitoxinCleanerConfig object
+        - AntitoxinParD3CleanerConfig object
         - Dictionary with configuration parameters (merged with defaults)
         - Path to JSON configuration file (str or Path)
         - None (uses default configuration)
@@ -159,10 +156,13 @@ def create_antitoxin_pard3_cleaner(
     Raises
     ------
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle configuration parameter
     if config is None:
         final_config = AntitoxinParD3CleanerConfig()
@@ -184,33 +184,37 @@ def create_antitoxin_pard3_cleaner(
 
     try:
         # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
+                read_dataset,
+                file_format="csv"
+            )
+            .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters,
+                filters=final_config.filters
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 add_columns,
                 columns_to_add={
                     "name": "antitoxin",
-                    "wt_seq": final_config.wt_sequence,
-                },
+                    "wt_seq": final_config.wt_sequence
+                }
             )
             .delayed_then(
                 simplify_mutations,
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
-                mutation_sep=":",
+                mutation_sep=":"
             )
             .delayed_then(
                 validate_mutations,
@@ -218,15 +222,15 @@ def create_antitoxin_pard3_cleaner(
                 mutation_sep=",",
                 offset=0,
                 exclude_patterns="WT",
-                num_workers=final_config.validate_mut_workers,
+                num_workers=final_config.validate_mut_workers
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=(
                     "name",
-                    final_config.column_mapping.get("mutation", "mutation"),
+                    final_config.column_mapping.get("mutation", "mutation")
                 ),
-                label_columns=final_config.primary_label_column,
+                label_columns=final_config.primary_label_column
             )
             .delayed_then(
                 subtract_labels_by_wt,
@@ -246,7 +250,7 @@ def create_antitoxin_pard3_cleaner(
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
                 offset=0,
                 sequence_type="protein",
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -254,15 +258,9 @@ def create_antitoxin_pard3_cleaner(
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
                 sequence_column="wt_seq",
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
-
-        # Create pipeline based on dataset_or_path type
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0, file_format="csv")
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
 
         return pipeline
 

@@ -6,8 +6,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
-
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -68,14 +66,14 @@ class RhoMaxCleanerConfig(BaseCleanerConfig):
             raise ValueError("RhoMax output column names must be distinct from each other and from columns created by the pipeline")
 
 
-def create_rho_max_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: RhoMaxCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
+def create_rho_max_cleaner(data_path: str | Path, config: RhoMaxCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Build the RhoMax dataset cleaning pipeline.
 
     Parameters
     ----------
-    dataset_or_path : pandas.DataFrame, str or Path
-        Raw RhoMax table or path to the RhoMax CSV/Excel file containing
-        ``Name``, ``Wildtype``, ``Sequence``, and ``lmax``.
+    data_path : str or Path
+        Path to the RhoMax CSV/Excel file containing ``Name``, ``Wildtype``,
+        ``Sequence``, and ``lmax``.
     config : RhoMaxCleanerConfig, dict, str, Path or None
         Configuration instance, partial settings dictionary, JSON path, or
         ``None`` to use default settings.
@@ -86,6 +84,9 @@ def create_rho_max_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: R
         Configured delayed pipeline whose final step produces the formatted
         mutation DataFrame and wild-type reference sequence dictionary.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError("data_path must be a str or Path")
+
     if config is None:
         final_config = RhoMaxCleanerConfig()
     elif isinstance(config, RhoMaxCleanerConfig):
@@ -98,18 +99,14 @@ def create_rho_max_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: R
         raise TypeError("config must be a RhoMaxCleanerConfig, dict, JSON path or None")
 
     columns = final_config.column_mapping
-    pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
-    if isinstance(dataset_or_path, (str, Path)):
+    pipeline = create_pipeline(data_path, final_config.pipeline_name)
+    pipeline = (
         pipeline.delayed_then(
             read_dataset,
             file_format=None,
             usecols=list(columns)
         )
-    elif not isinstance(dataset_or_path, pd.DataFrame):
-        raise TypeError("dataset_or_path must be a DataFrame or file path")
-
-    pipeline = (
-        pipeline.delayed_then(
+        .delayed_then(
             extract_and_rename_columns,
             column_mapping=columns,
             required_columns=None

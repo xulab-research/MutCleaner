@@ -6,8 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
-
 from .. import __version__
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
@@ -42,13 +40,13 @@ class CodonDHFRCleanerConfig(BaseCleanerConfig):
         super().validate()
 
 
-def create_codon_dhfr_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: CodonDHFRCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
+def create_codon_dhfr_cleaner(data_path: str | Path, config: CodonDHFRCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for the DHFR fitness table at codon resolution.
 
     Parameters
     ----------
-    dataset_or_path : pd.DataFrame or str or Path
-        Published DHFR fitness table, or a path to its CSV file.
+    data_path : str or Path
+        Path to the published DHFR fitness CSV file.
     config : CodonDHFRCleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
@@ -58,6 +56,9 @@ def create_codon_dhfr_cleaner(dataset_or_path: pd.DataFrame | str | Path, config
     Pipeline
         Configured pipeline with delayed cleaning steps.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError("data_path must be a str or Path")
+
     if config is None:
         config = CodonDHFRCleanerConfig()
     elif isinstance(config, dict):
@@ -67,70 +68,76 @@ def create_codon_dhfr_cleaner(dataset_or_path: pd.DataFrame | str | Path, config
     elif not isinstance(config, CodonDHFRCleanerConfig):
         raise TypeError("config must be a CodonDHFRCleanerConfig, dict, JSON path or None")
 
-    pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
-    if isinstance(dataset_or_path, (str, Path)):
-        pipeline.delayed_then(read_dataset, file_format="csv", float_precision="round_trip")
-    elif not isinstance(dataset_or_path, pd.DataFrame):
-        raise TypeError("dataset_or_path must be a DataFrame or file path")
-
-    pipeline.delayed_then(extract_and_rename_columns, column_mapping={"SV": "sv_window", "m": "label"}, required_columns=None)
-    pipeline.delayed_then(
-        convert_data_types,
-        type_conversions={"label": float},
-        handle_errors="coerce",
-        optimize_memory=False,
-        use_batch_processing=False,
-        chunk_size=10000
-    )
-    pipeline.delayed_then(
-        filter_and_clean_data,
-        filters={
-            "sv_window": keep_saturation_window,
-            "label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")
-        },
-        exclude_patterns=None,
-        drop_na_columns=None
-    )
-    pipeline.delayed_then(
-        add_columns,
-        columns_to_add={"name": "folA", "wt_seq": FOLA_CDS, "cds_prefix": FOLA_CDS[:75], "cds_suffix": FOLA_CDS[84:]},
-        overwrite=True
-    )
-    pipeline.delayed_then(
-        merge_columns,
-        columns_to_merge=["cds_prefix", "sv_window", "cds_suffix"],
-        new_column_name="mut_seq",
-        separator="",
-        drop_original=True,
-        na_rep=None,
-        prefix=None,
-        suffix=None,
-        custom_formatter=None
-    )
-    pipeline.delayed_then(
-        infer_mutations_from_sequences,
-        wt_sequence_column="wt_seq",
-        mut_sequence_column="mut_seq",
-        mutation_sep=",",
-        sequence_type="dna",
-        num_workers=config.num_workers,
-        alphabet=None,
-        include_ambiguous=False,
-        include_sec_pyl=False
-    )
-    pipeline.delayed_then(
-        convert_to_mutation_dataset_format,
-        name_column="name",
-        mutation_column="inferred_mutations",
-        sequence_column="wt_seq",
-        mutated_sequence_column="mut_seq",
-        sequence_type="dna",
-        label_column="label",
-        mutation_set_prefix="set",
-        additional_metadata=None,
-        offset=0,
-        include_ambiguous=False,
-        include_sec_pyl=False
+    pipeline = create_pipeline(data_path, config.pipeline_name)
+    pipeline = (
+        pipeline.delayed_then(
+            read_dataset,
+            file_format="csv",
+            float_precision="round_trip"
+        )
+        .delayed_then(
+            extract_and_rename_columns,
+            column_mapping={"SV": "sv_window", "m": "label"},
+            required_columns=None
+        )
+        .delayed_then(
+            convert_data_types,
+            type_conversions={"label": float},
+            handle_errors="coerce",
+            optimize_memory=False,
+            use_batch_processing=False,
+            chunk_size=10000
+        )
+        .delayed_then(
+            filter_and_clean_data,
+            filters={
+                "sv_window": keep_saturation_window,
+                "label": lambda labels: labels.between(-float("inf"), float("inf"), inclusive="neither")
+            },
+            exclude_patterns=None,
+            drop_na_columns=None
+        )
+        .delayed_then(
+            add_columns,
+            columns_to_add={"name": "folA", "wt_seq": FOLA_CDS, "cds_prefix": FOLA_CDS[:75], "cds_suffix": FOLA_CDS[84:]},
+            overwrite=True
+        )
+        .delayed_then(
+            merge_columns,
+            columns_to_merge=["cds_prefix", "sv_window", "cds_suffix"],
+            new_column_name="mut_seq",
+            separator="",
+            drop_original=True,
+            na_rep=None,
+            prefix=None,
+            suffix=None,
+            custom_formatter=None
+        )
+        .delayed_then(
+            infer_mutations_from_sequences,
+            wt_sequence_column="wt_seq",
+            mut_sequence_column="mut_seq",
+            mutation_sep=",",
+            sequence_type="dna",
+            num_workers=config.num_workers,
+            alphabet=None,
+            include_ambiguous=False,
+            include_sec_pyl=False
+        )
+        .delayed_then(
+            convert_to_mutation_dataset_format,
+            name_column="name",
+            mutation_column="inferred_mutations",
+            sequence_column="wt_seq",
+            mutated_sequence_column="mut_seq",
+            sequence_type="dna",
+            label_column="label",
+            mutation_set_prefix="set",
+            additional_metadata=None,
+            offset=0,
+            include_ambiguous=False,
+            include_sec_pyl=False
+        )
     )
     return pipeline
 

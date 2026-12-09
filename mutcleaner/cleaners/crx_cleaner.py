@@ -6,8 +6,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
-
 from ..core.dataset import MutationDataset
 from ..core.mutation import AminoAcidMutation
 from ..core.pipeline import Pipeline, create_pipeline
@@ -93,14 +91,14 @@ class CRXCleanerConfig(BaseCleanerConfig):
             raise ValueError("CRX output column names must be distinct from each other and from columns created by the pipeline")
 
 
-def create_crx_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: CRXCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
+def create_crx_cleaner(data_path: str | Path, config: CRXCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Build the CRX dataset cleaning pipeline.
 
     Parameters
     ----------
-    dataset_or_path : pandas.DataFrame, str or Path
-        Raw Supplemental Table S3 DataFrame or path to the Excel/CSV file
-        containing ``var_ref``, ``var_pos``, ``var_alt``, and
+    data_path : str or Path
+        Path to the Supplemental Table S3 Excel/CSV file containing
+        ``var_ref``, ``var_pos``, ``var_alt``, and
         ``normalized_activity_score_mean``.
     config : CRXCleanerConfig, dict, str, Path or None
         Configuration instance, partial settings dictionary, JSON path, or
@@ -112,6 +110,9 @@ def create_crx_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: CRXCl
         Configured delayed pipeline whose final step produces the formatted
         mutation DataFrame and wild-type reference sequence dictionary.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError("data_path must be a str or Path")
+
     if config is None:
         final_config = CRXCleanerConfig()
     elif isinstance(config, CRXCleanerConfig):
@@ -124,19 +125,15 @@ def create_crx_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: CRXCl
         raise TypeError("config must be a CRXCleanerConfig, dict, JSON path or None")
 
     columns = final_config.column_mapping
-    pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
-    if isinstance(dataset_or_path, (str, Path)):
+    pipeline = create_pipeline(data_path, final_config.pipeline_name)
+    pipeline = (
         pipeline.delayed_then(
             read_dataset,
             file_format=None,
             header=1,
             usecols=[*final_config.merge_columns, "normalized_activity_score_mean"]
         )
-    elif not isinstance(dataset_or_path, pd.DataFrame):
-        raise TypeError("dataset_or_path must be a DataFrame or file path")
-
-    pipeline = (
-        pipeline.delayed_then(
+        .delayed_then(
             merge_columns,
             columns_to_merge=final_config.merge_columns,
             new_column_name="mut_info",

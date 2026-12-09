@@ -6,8 +6,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import pandas as pd
-
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -66,13 +64,13 @@ class HydroCleanerConfig(BaseCleanerConfig):
             raise ValueError("Hydro column names must be distinct from each other and from columns created by the pipeline")
 
 
-def create_hydro_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: HydroCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
+def create_hydro_cleaner(data_path: str | Path, config: HydroCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Build the Hydro cleaning pipeline.
 
     Parameters
     ----------
-    dataset_or_path : pandas.DataFrame, str or Path
-        Hydro source table or CSV containing Protein, aa_seq and fitness_raw.
+    data_path : str or Path
+        Path to the Hydro source CSV containing Protein, aa_seq and fitness_raw.
     config : HydroCleanerConfig, dict, str, Path or None
         Configuration instance, partial settings, JSON path or None for defaults.
 
@@ -82,6 +80,9 @@ def create_hydro_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: Hyd
         Delayed pipeline subtracting native WT fitness_raw within each protein.
         Proteins without a measured WT row retain their original fitness_raw values.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError("data_path must be a CSV path")
+
     if config is None:
         config = HydroCleanerConfig()
     elif isinstance(config, dict):
@@ -92,14 +93,14 @@ def create_hydro_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: Hyd
         raise TypeError("config must be a HydroCleanerConfig, dict, JSON path or None")
 
     columns = config.column_mapping
-    pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
-    if isinstance(dataset_or_path, (str, Path)):
-        pipeline.delayed_then(read_dataset, file_format="csv", usecols=list(columns))
-    elif not isinstance(dataset_or_path, pd.DataFrame):
-        raise TypeError("dataset_or_path must be a DataFrame or CSV path")
-
-    return (
+    pipeline = create_pipeline(data_path, config.pipeline_name)
+    pipeline = (
         pipeline.delayed_then(
+            read_dataset,
+            file_format="csv",
+            usecols=list(columns)
+        )
+        .delayed_then(
             extract_and_rename_columns,
             column_mapping=columns,
             required_columns=None
@@ -148,6 +149,7 @@ def create_hydro_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: Hyd
             include_sec_pyl=False
         )
     )
+    return pipeline
 
 
 def clean_hydro_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:

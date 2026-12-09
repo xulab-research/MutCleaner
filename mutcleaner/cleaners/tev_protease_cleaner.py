@@ -104,14 +104,14 @@ class TEVProteaseCleanerConfig(BaseCleanerConfig):
             raise ValueError("TEVProtease column_mapping output names collide with added or internal columns")
 
 
-def create_tev_protease_cleaner(dataset_or_path: pd.DataFrame | str | Path, config: TEVProteaseCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
+def create_tev_protease_cleaner(data_path: str | Path, config: TEVProteaseCleanerConfig | dict[str, Any] | str | Path | None) -> Pipeline:
     """Create a pipeline for the FLIGHTED TEV protease fitness table.
 
     Parameters
     ----------
-    dataset_or_path : pd.DataFrame or str or Path
-        FLIGHTED TEV protease fitness table (``Complete Sequence`` and
-        ``Fitness Mean`` columns), or a path to its CSV file.
+    data_path : str or Path
+        Path to the FLIGHTED TEV protease fitness CSV file containing
+        ``Complete Sequence`` and ``Fitness Mean`` columns.
     config : TEVProteaseCleanerConfig or dict or str or Path or None
         Configuration instance, overrides, path to a JSON configuration, or
         ``None`` for default settings.
@@ -121,6 +121,9 @@ def create_tev_protease_cleaner(dataset_or_path: pd.DataFrame | str | Path, conf
     Pipeline
         Configured pipeline with delayed cleaning steps.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError("data_path must be a str or Path")
+
     if config is None:
         config = TEVProteaseCleanerConfig()
     elif isinstance(config, dict):
@@ -133,71 +136,73 @@ def create_tev_protease_cleaner(dataset_or_path: pd.DataFrame | str | Path, conf
     mut_seq_column = config.column_mapping["Complete Sequence"]
     label_column = config.column_mapping["Fitness Mean"]
 
-    pipeline = create_pipeline(dataset_or_path, config.pipeline_name)
-    if isinstance(dataset_or_path, (str, Path)):
-        pipeline.delayed_then(read_dataset, file_format="csv", usecols=list(config.column_mapping))
-    elif not isinstance(dataset_or_path, pd.DataFrame):
-        raise TypeError("dataset_or_path must be a DataFrame or file path")
-
-    pipeline.delayed_then(
-        extract_and_rename_columns,
-        column_mapping=config.column_mapping,
-        required_columns=None
-    )
-    pipeline.delayed_then(
-        convert_data_types,
-        type_conversions=config.type_conversions,
-        handle_errors="coerce",
-        optimize_memory=False,
-        use_batch_processing=False,
-        chunk_size=10000
-    )
-    pipeline.delayed_then(
-        add_columns,
-        columns_to_add=config.columns_to_add,
-        overwrite=True
-    )
-    pipeline.delayed_then(
-        filter_and_clean_data,
-        filters=config.filters,
-        exclude_patterns=None,
-        drop_na_columns=None
-    )
-    pipeline.delayed_then(
-        infer_mutations_from_sequences,
-        wt_sequence_column="wt_seq",
-        mut_sequence_column=mut_seq_column,
-        mutation_sep=",",
-        sequence_type="protein",
-        num_workers=config.num_workers,
-        alphabet=None,
-        include_ambiguous=False,
-        include_sec_pyl=False
-    )
-    pipeline.delayed_then(
-        subtract_labels_by_wt,
-        name_column="name",
-        label_columns=label_column,
-        mutation_column="inferred_mutations",
-        wt_identifier="WT",
-        suffix="_minus_wt",
-        in_place=True,
-        drop_wt_row=True,
-        keep_without_wt=False
-    )
-    pipeline.delayed_then(
-        convert_to_mutation_dataset_format,
-        name_column="name",
-        mutation_column="inferred_mutations",
-        sequence_column="wt_seq",
-        mutated_sequence_column=mut_seq_column,
-        sequence_type="protein",
-        label_column=label_column,
-        mutation_set_prefix="set",
-        additional_metadata=None,
-        offset=0,
-        include_ambiguous=False,
-        include_sec_pyl=False
+    pipeline = create_pipeline(data_path, config.pipeline_name)
+    pipeline = (
+        pipeline.delayed_then(
+            read_dataset,
+            file_format="csv",
+            usecols=list(config.column_mapping)
+        )
+        .delayed_then(
+            extract_and_rename_columns,
+            column_mapping=config.column_mapping,
+            required_columns=None
+        )
+        .delayed_then(
+            convert_data_types,
+            type_conversions=config.type_conversions,
+            handle_errors="coerce",
+            optimize_memory=False,
+            use_batch_processing=False,
+            chunk_size=10000
+        )
+        .delayed_then(
+            add_columns,
+            columns_to_add=config.columns_to_add,
+            overwrite=True
+        )
+        .delayed_then(
+            filter_and_clean_data,
+            filters=config.filters,
+            exclude_patterns=None,
+            drop_na_columns=None
+        )
+        .delayed_then(
+            infer_mutations_from_sequences,
+            wt_sequence_column="wt_seq",
+            mut_sequence_column=mut_seq_column,
+            mutation_sep=",",
+            sequence_type="protein",
+            num_workers=config.num_workers,
+            alphabet=None,
+            include_ambiguous=False,
+            include_sec_pyl=False
+        )
+        .delayed_then(
+            subtract_labels_by_wt,
+            name_column="name",
+            label_columns=label_column,
+            mutation_column="inferred_mutations",
+            wt_identifier="WT",
+            suffix="_minus_wt",
+            in_place=True,
+            drop_wt_row=True,
+            keep_without_wt=False
+        )
+        .delayed_then(
+            convert_to_mutation_dataset_format,
+            name_column="name",
+            mutation_column="inferred_mutations",
+            sequence_column="wt_seq",
+            mutated_sequence_column=mut_seq_column,
+            sequence_type="protein",
+            label_column=label_column,
+            mutation_set_prefix="set",
+            additional_metadata=None,
+            offset=0,
+            include_ambiguous=False,
+            include_sec_pyl=False
+        )
     )
     return pipeline
 

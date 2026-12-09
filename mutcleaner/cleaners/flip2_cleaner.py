@@ -109,6 +109,9 @@ def create_flip2_cleaner(data_path: str | Path, metadata_path: str | Path, confi
     Pipeline
         A pipeline whose final step produces a mutation table and its references.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError("data_path must be a str or Path")
+
     # Handle configuration parameter
     if config is None:
         final_config = FLIP2CleanerConfig()
@@ -130,7 +133,7 @@ def create_flip2_cleaner(data_path: str | Path, metadata_path: str | Path, confi
         )
         .delayed_then(
             extract_and_rename_columns,
-            column_mapping=final_config.column_mapping,
+            column_mapping=final_config.column_mapping
         )
         .delayed_then(
             filter_and_clean_data,
@@ -150,12 +153,12 @@ def create_flip2_cleaner(data_path: str | Path, metadata_path: str | Path, confi
             add_sequences_to_dataset,
             sequence_source=final_config.sequence_source,
             name_column=final_config.column_mapping.get("name", "name"),
-            sequence_column="wt_sequence",
+            sequence_column="wt_sequence"
         )
         .delayed_then(
             infer_mutations_from_sequences,
             wt_sequence_column="wt_sequence",
-            mut_sequence_column=final_config.column_mapping.get("sequence", "sequence"),
+            mut_sequence_column=final_config.column_mapping.get("sequence", "sequence")
         )
         .delayed_then(
             subtract_labels_by_wt,

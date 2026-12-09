@@ -82,19 +82,15 @@ class ChitosanasedTmCleanerConfig(BaseCleanerConfig):
         super().validate()
 
 
-def create_chitosanase_dtm_cleaner(
-    dataset_or_path: Optional[Union[str, Path]] = None,
-    config: Optional[Union[ChitosanasedTmCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_chitosanase_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[ChitosanasedTmCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create a configured Pipeline for cleaning Chitosanase_dTm raw files.
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[str, Path]]
-        Path to a raw Chitosanase_dTm input file (or a DataFrame for programmatic
-        callers). Raw files must contain a CSV block followed by the WT
-        sequence separated by the configured ``wt_separator``.
-    config : Optional[Union[ChitosanaseCleanerConfig, Dict[str, Any], str, Path]]
+    data_path : Union[str, Path]
+        Path to a raw Chitosanase_dTm input file. Raw files must contain a CSV
+        block followed by the WT sequence separated by ``wt_separator``.
+    config : Optional[Union[ChitosanasedTmCleanerConfig, Dict[str, Any], str, Path]]
         Pipeline configuration. Accepts a `ChitosanasedTmCleanerConfig` instance,
         a dict of overrides merged with defaults, or a path to a JSON
         configuration file.
@@ -107,9 +103,12 @@ def create_chitosanase_dtm_cleaner(
 
     Examples
     --------
-    >>> pipeline = create_chitosanase_cleaner("/path/to/Chitosanase_dTm_Dataset.csv")
+    >>> pipeline = create_chitosanase_dtm_cleaner("/path/to/Chitosanase_dTm_Dataset.csv")
     >>> pipeline.execute()
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle config
     if config is None:
         final_config = ChitosanasedTmCleanerConfig()
@@ -122,31 +121,37 @@ def create_chitosanase_dtm_cleaner(
     else:
         raise TypeError(f"config has invalid type: {type(config)}")
 
-    if dataset_or_path is None:
-        raise TypeError("dataset_or_path must be a Chitosanase_dTm file path")
-
     try:
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
         mutation_column = final_config.column_mapping.get("aa_mut", "aa_mut")
         label_column = final_config.column_mapping.get("Tm", "Tm")
         sequence_column = final_config.column_mapping.get("wt_seq", "wt_seq")
 
         # Add cleaning steps
         pipeline = (
-            pipeline.delayed_then(parse_chitosanase_raw_file, wt_separator=final_config.wt_separator)
-            .delayed_then(filter_and_clean_data, drop_na_columns=["Tm"])
-            .delayed_then(convert_data_types, type_conversions={"Tm": np.float32})
+            pipeline.delayed_then(
+                parse_chitosanase_raw_file,
+                wt_separator=final_config.wt_separator
+            )
+            .delayed_then(
+                filter_and_clean_data,
+                drop_na_columns=["Tm"]
+            )
+            .delayed_then(
+                convert_data_types,
+                type_conversions={"Tm": np.float32}
+            )
             .delayed_then(
                 extract_and_rename_columns,
                 column_mapping={
                     "aa_mut": mutation_column,
                     "Tm": label_column,
-                    "wt_seq": sequence_column,
-                },
+                    "wt_seq": sequence_column
+                }
             )
             .delayed_then(
                 add_columns,
-                columns_to_add=final_config.columns_to_add,
+                columns_to_add=final_config.columns_to_add
             )
             .delayed_then(
                 subtract_labels_by_wt,
@@ -165,7 +170,7 @@ def create_chitosanase_dtm_cleaner(
                 mutation_column=mutation_column,
                 sequence_type="protein",
                 offset=1,
-                num_workers=final_config.infer_mut_workers,
+                num_workers=final_config.infer_mut_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -174,7 +179,7 @@ def create_chitosanase_dtm_cleaner(
                 sequence_column=sequence_column,
                 mutated_sequence_column="mut_seq",
                 label_column=label_column,
-                offset=1,
+                offset=1
             )
         )
         return pipeline

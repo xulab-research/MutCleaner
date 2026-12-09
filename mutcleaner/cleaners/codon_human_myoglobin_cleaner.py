@@ -128,16 +128,13 @@ class CodonHumanMyoglobinCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_codon_human_myoglobin_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[CodonHumanMyoglobinCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_codon_human_myoglobin_cleaner(data_path: Union[str, Path], config: Optional[Union[CodonHumanMyoglobinCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create codon human myoglobin dataset cleaning pipeline
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to codon human myoglobin dataset.
+    data_path : Union[str, Path]
+        File path to the raw codon human myoglobin dataset.
     config : Optional[Union[CodonHumanMyoglobinCleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
         - CodonHumanMyoglobinCleanerConfig object
@@ -153,10 +150,13 @@ def create_codon_human_myoglobin_cleaner(
     Raises
     ------
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle configuration parameter
     if config is None:
         final_config = CodonHumanMyoglobinCleanerConfig()
@@ -178,28 +178,32 @@ def create_codon_human_myoglobin_cleaner(
 
     try:
         # Create cleaning pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
+                read_dataset,
+                file_format="csv"
+            )
+            .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters,
+                filters=final_config.filters
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 add_columns,
                 columns_to_add={
                     "name": "hMb",
-                    "wt_seq": final_config.wt_sequence,
-                },
+                    "wt_seq": final_config.wt_sequence
+                }
             )
             .delayed_then(
                 validate_mutations,
@@ -208,14 +212,14 @@ def create_codon_human_myoglobin_cleaner(
                 mutation_sep=",",
                 offset=1,
                 mutation_type=CodonMutation,
-                alphabet=DNAAlphabet(),
+                alphabet=DNAAlphabet()
             )
             .delayed_then(
                 filter_stop_codon_mutations,
                 mutation_column=final_config.column_mapping.get("COD", "COD"),
                 mutation_sep=",",
                 offset=0,
-                alphabet=DNAAlphabet(),
+                alphabet=DNAAlphabet()
             )
             .delayed_then(
                 apply_mutations_to_sequences,
@@ -225,12 +229,12 @@ def create_codon_human_myoglobin_cleaner(
                 offset=0,
                 mutation_type=CodonMutation,
                 alphabet=DNAAlphabet(),
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=final_config.column_mapping.get("COD", "COD"),
-                label_columns=final_config.primary_label_column,
+                label_columns=final_config.primary_label_column
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -240,15 +244,9 @@ def create_codon_human_myoglobin_cleaner(
                 mutated_sequence_column="mut_seq",
                 sequence_type="dna",
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
-
-        # Create pipeline based on dataset_or_path type
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0, file_format="csv")
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
 
         return pipeline
 

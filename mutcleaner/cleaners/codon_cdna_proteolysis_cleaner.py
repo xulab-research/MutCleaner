@@ -128,17 +128,13 @@ class CodoncDNAProteolysisCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_codon_cdna_proteolysis_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]],
-    sequence_source: Union[Dict[str, str], str, Path],
-    config: Optional[Union[CodoncDNAProteolysisCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
-    """Create cDNAProteolysis dataset cleaning pipeline
+def create_codon_cdna_proteolysis_cleaner(data_path: Union[str, Path], sequence_source: Union[Dict[str, str], str, Path], config: Optional[Union[CodoncDNAProteolysisCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
+    """Create Codon cDNAProteolysis dataset cleaning pipeline
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]]
-        Raw dataset DataFrame or file path to cDNAProteolysis dataset.
+    data_path : Union[str, Path]
+        File path to the raw Codon cDNAProteolysis dataset.
     sequence_source : Union[Dict[str, str], str, Path]
         Path to the file containing protein name to wild-type DNA sequence mappings.
     config : Optional[Union[CodoncDNAProteolysisCleanerConfig, Dict[str, Any], str, Path]]
@@ -156,10 +152,13 @@ def create_codon_cdna_proteolysis_cleaner(
     Raises
     ------
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     seq_path_obj = Path(sequence_source)
     if not seq_path_obj.exists():
         raise FileNotFoundError(f"Sequence dictionary file does not exist: {sequence_source}")
@@ -194,16 +193,25 @@ def create_codon_cdna_proteolysis_cleaner(
 
     try:
         # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
-                extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                read_dataset
             )
-            .delayed_then(filter_and_clean_data, filters=final_config.filters)
-            .delayed_then(convert_data_types, type_conversions=final_config.type_conversions)
+            .delayed_then(
+                extract_and_rename_columns,
+                column_mapping=final_config.column_mapping
+            )
+            .delayed_then(
+                filter_and_clean_data,
+                filters=final_config.filters
+            )
+            .delayed_then(
+                convert_data_types,
+                type_conversions=final_config.type_conversions
+            )
             .delayed_then(
                 validate_mutations,
                 mutation_column=mutation_column,
@@ -211,20 +219,20 @@ def create_codon_cdna_proteolysis_cleaner(
                 offset=0,
                 mutation_type=CodonMutation,
                 alphabet=DNAAlphabet(),
-                num_workers=final_config.validate_mut_workers,
+                num_workers=final_config.validate_mut_workers
             )
             .delayed_then(
                 add_sequences_to_dataset,
                 name_column=name_column,
-                sequence_source=final_config.sequence_source,
+                sequence_source=final_config.sequence_source
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=(
                     mutation_column,
-                    name_column,
+                    name_column
                 ),
-                label_columns=final_config.label_columns,
+                label_columns=final_config.label_columns
             )
             .delayed_then(
                 apply_mutations_to_sequences,
@@ -234,7 +242,7 @@ def create_codon_cdna_proteolysis_cleaner(
                 offset=0,
                 mutation_type=CodonMutation,
                 alphabet=DNAAlphabet(),
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -244,15 +252,9 @@ def create_codon_cdna_proteolysis_cleaner(
                 mutated_sequence_column="mut_seq",
                 sequence_type="dna",
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
-
-        # Create pipeline based on dataset_or_path type
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0)
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
 
         return pipeline
 

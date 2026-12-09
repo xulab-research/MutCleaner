@@ -2,32 +2,28 @@
 from __future__ import annotations
 
 import logging
-import pandas as pd
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
-from dataclasses import dataclass, field
 
-from .basic_cleaners import (
-    read_dataset,
-    merge_columns,
-    convert_data_types,
-    validate_mutations,
-    filter_and_clean_data,
-    extract_and_rename_columns,
-    apply_mutations_to_sequences,
-    remap_mutation_positions_by_name,
-    convert_to_mutation_dataset_format,
-)
-
+from ..core.dataset import MutationDataset
+from ..core.pipeline import Pipeline, create_pipeline
 from .archstabms_1e10_custom_cleaners import (
     add_wild_type_sequences_by_library,
-    convert_pairwise_couplings_to_ddg,
+    convert_pairwise_couplings_to_ddg
 )
-
 from .base_config import BaseCleanerConfig
-
-from ..core.pipeline import Pipeline, create_pipeline
-from ..core.dataset import MutationDataset
+from .basic_cleaners import (
+    apply_mutations_to_sequences,
+    convert_data_types,
+    convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    merge_columns,
+    read_dataset,
+    remap_mutation_positions_by_name,
+    validate_mutations
+)
 
 if TYPE_CHECKING:
     from typing import Callable, Optional, Tuple, Dict, Union, Any, List
@@ -134,19 +130,16 @@ class ArchStabMS1E10CleanerSup5Config(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_archstabms_1e10_sup5_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[ArchStabMS1E10CleanerSup5Config, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
-    """Create ArchStabMS1E10 dataset cleaning piipeline
+def create_archstabms_1e10_sup5_cleaner(data_path: Union[str, Path], config: Optional[Union[ArchStabMS1E10CleanerSup5Config, Dict[str, Any], str, Path]] = None) -> Pipeline:
+    """Create ArchStabMS1E10 dataset cleaning pipeline
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to archstams 1e10 dataset
-    config : Optional[Union[ArchStabMS1E10CleanerSup5Config, Dict[str, Any], str, Path]]. default=None
-        Configuration for the cleaing pipeline. Can be:
-        - CDNAProtelysisCleanerConfig object
+    data_path : Union[str, Path]
+        File path to the raw ArchStabMS1E10 Sup5 dataset.
+    config : Optional[Union[ArchStabMS1E10CleanerSup5Config, Dict[str, Any], str, Path]], default=None
+        Configuration for the cleaning pipeline. Can be:
+        - ArchStabMS1E10CleanerSup5Config object
         - Dictionary with configuration parameters (merged with defaults)
         - Path to JSON configuration file (str or Path)
         - None (uses default configuration)
@@ -159,10 +152,13 @@ def create_archstabms_1e10_sup5_cleaner(
     Raises
     ------
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle configuration parameter
     if config is None:
         final_config = ArchStabMS1E10CleanerSup5Config()
@@ -183,54 +179,57 @@ def create_archstabms_1e10_sup5_cleaner(
 
     try:
         # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
+                read_dataset
+            )
+            .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters,
+                filters=final_config.filters
             )
             .delayed_then(
                 add_wild_type_sequences_by_library,
-                library_sequences=final_config.library_sequences,
+                library_sequences=final_config.library_sequences
             )
             .delayed_then(
                 merge_columns,
                 columns_to_merge=["library", "trait_name"],
                 new_column_name="name",
-                drop_original=True,
+                drop_original=True
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 validate_mutations,
                 mutation_sep="_",
-                offset=1,
+                offset=1
             )
             .delayed_then(
                 remap_mutation_positions_by_name,
                 position_offsets={"4_Folding": 3},
                 name_column=final_config.column_mapping.get("name", "name"),
-                mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
+                mutation_column=final_config.column_mapping.get("id_ref", "id_ref")
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 convert_pairwise_couplings_to_ddg,
                 group_columns=[final_config.column_mapping.get("name", "name")],
                 mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
-                label_column=final_config.column_mapping.get("mean_kcal/mol", "mean_kcal/mol"),
+                label_column=final_config.column_mapping.get("mean_kcal/mol", "mean_kcal/mol")
             )
             .delayed_then(
                 apply_mutations_to_sequences,
                 mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
                 sequence_column="wt_sequence",
-                offset=0,
+                offset=0
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -239,15 +238,9 @@ def create_archstabms_1e10_sup5_cleaner(
                 sequence_column=final_config.column_mapping.get("wt_sequence", "wt_sequence"),
                 mutated_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
                 label_column=final_config.column_mapping.get("mean_kcal/mol", "mean_kcal/mol"),
-                offset=0,
+                offset=0
             )
         )
-
-        # Create pipeline based on dataset_or_path type
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0)
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
 
         return pipeline
 

@@ -130,10 +130,7 @@ class ProteinGymCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_proteingym_dms_substitutions_cleaner(
-    data_path: Union[str, Path],
-    config: Optional[Union[ProteinGymCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_proteingym_dms_substitutions_cleaner(data_path: Union[str, Path], config: Optional[Union[ProteinGymCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create ProteinGym dataset cleaning pipeline
 
     Parameters
@@ -183,6 +180,9 @@ def create_proteingym_dms_substitutions_cleaner(
     >>> pipeline = create_proteingym_dms_substitutions_cleaner("data/", config="config.json")
     """
     # Validate input path
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     path_obj = Path(data_path)
     if not path_obj.exists():
         raise FileNotFoundError(f"Data path does not exist: {data_path}")
@@ -221,22 +221,22 @@ def create_proteingym_dms_substitutions_cleaner(
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters,
+                filters=final_config.filters
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mutant", "mutant"),
                 mutation_sep=":",
                 offset=1,
-                num_workers=final_config.validation_workers,
+                num_workers=final_config.validation_workers
             )
             .delayed_then(
                 infer_wildtype_sequences,
@@ -246,7 +246,7 @@ def create_proteingym_dms_substitutions_cleaner(
                 label_columns=final_config.label_columns,
                 mutation_sep=",",
                 offset=0,
-                num_workers=final_config.infer_wt_workers,
+                num_workers=final_config.infer_wt_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -254,7 +254,7 @@ def create_proteingym_dms_substitutions_cleaner(
                 mutation_column=final_config.column_mapping.get("mutant", "mutant"),
                 mutated_sequence_column=final_config.column_mapping.get("mutated_sequence", "mutated_sequence"),
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
 

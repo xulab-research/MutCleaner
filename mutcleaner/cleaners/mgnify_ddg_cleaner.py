@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pandas as pd
-
+from ..core.dataset import MutationDataset
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
     aggregate_labels_by_name,
@@ -15,10 +15,8 @@ from .basic_cleaners import (
     convert_to_mutation_dataset_format,
     extract_and_rename_columns,
     infer_mutations_from_sequences,
-    read_dataset,
+    read_dataset
 )
-from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, create_pipeline
 
 if TYPE_CHECKING:
     from typing import Any, Dict, List, Literal, Optional, Tuple, Union
@@ -114,10 +112,7 @@ class MGnifyddGCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required target column mappings inside column_mapping: {missing}")
 
 
-def create_mgnify_ddg_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[MGnifyddGCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_mgnify_ddg_cleaner(data_path: Union[str, Path], config: Optional[Union[MGnifyddGCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """
     Create MGnify protein stability dataset cleaning pipeline.
 
@@ -126,8 +121,8 @@ def create_mgnify_ddg_cleaner(
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw dataset DataFrame or file path to the raw MGnify_ddG_Dataset.csv file.
+    data_path : Union[str, Path]
+        File path to the raw MGnify_ddG_Dataset.csv file.
     config : Optional[Union[MGnifyddGCleanerConfig, Dict[str, Any], str, Path]]
         Configuration instance, parameter dictionary, or path to a JSON config.
 
@@ -136,6 +131,9 @@ def create_mgnify_ddg_cleaner(
     Pipeline
         The constructed cleaning pipeline instance populated with delayed steps.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     if config is None:
         final_config = MGnifyddGCleanerConfig()
     elif isinstance(config, MGnifyddGCleanerConfig):
@@ -152,31 +150,35 @@ def create_mgnify_ddg_cleaner(
     logger.debug(f"Configuration summary:\n{final_config.get_summary()}")
 
     try:
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.then(read_dataset)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
         pipeline = (
             pipeline.delayed_then(
+                read_dataset
+            )
+            .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 infer_mutations_from_sequences,
                 wt_sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mut_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
-                num_workers=final_config.infer_mut_workers,
+                num_workers=final_config.infer_mut_workers
             )
-            .delayed_then(convert_data_types, type_conversions=final_config.type_conversions)
+            .delayed_then(
+                convert_data_types,
+                type_conversions=final_config.type_conversions
+            )
             .delayed_then(
                 aggregate_labels_by_name,
                 name_columns=[
                     final_config.column_mapping.get("name", "name"),
-                    "inferred_mutations",
+                    "inferred_mutations"
                 ],
                 label_columns=final_config.label_columns,
                 remove_origin_columns=True,
                 strategy=final_config.aggregation_strategy,
-                nearest_by=final_config.nearest_by,
+                nearest_by=final_config.nearest_by
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -185,7 +187,7 @@ def create_mgnify_ddg_cleaner(
                 sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mutated_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
 

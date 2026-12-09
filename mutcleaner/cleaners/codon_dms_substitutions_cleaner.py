@@ -116,10 +116,7 @@ class CodonDMSSubstitutionsCleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_codon_dms_substitutions_cleaner(
-    data_path: Union[str, Path],
-    config: Optional[Union[CodonDMSSubstitutionsCleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_codon_dms_substitutions_cleaner(data_path: Union[str, Path], config: Optional[Union[CodonDMSSubstitutionsCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """
     Create the Codon DMS Substitutions Dataset cleaning pipeline.
 
@@ -144,6 +141,9 @@ def create_codon_dms_substitutions_cleaner(
         If ``data_path`` is neither a directory nor a ZIP file, or ``config``
         has an invalid type.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     data_path = Path(data_path)
 
     if not data_path.exists():
@@ -169,15 +169,21 @@ def create_codon_dms_substitutions_cleaner(
         pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         pipeline = (
-            pipeline.delayed_then(read_codon_dms_substitutions_dataset, metadata_path=final_config.metadata_path)
-            .delayed_then(extract_and_rename_columns, column_mapping=final_config.column_mapping)
+            pipeline.delayed_then(
+                read_codon_dms_substitutions_dataset,
+                metadata_path=final_config.metadata_path
+            )
+            .delayed_then(
+                extract_and_rename_columns,
+                column_mapping=final_config.column_mapping
+            )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters,
+                filters=final_config.filters
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 validate_mutations,
@@ -186,19 +192,19 @@ def create_codon_dms_substitutions_cleaner(
                 offset=final_config.offset,
                 mutation_type=CodonMutation,
                 alphabet=DNAAlphabet(),
-                num_workers=final_config.validate_mut_workers,
+                num_workers=final_config.validate_mut_workers
             )
             .delayed_then(
                 filter_stop_codon_mutations,
                 mutation_column="mut_info",
                 mutation_sep=",",
                 offset=0,
-                alphabet=DNAAlphabet(),
+                alphabet=DNAAlphabet()
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=("name", "mut_info"),
-                label_columns=final_config.label_columns,
+                label_columns=final_config.label_columns
             )
             .delayed_then(
                 apply_mutations_to_sequences,
@@ -208,7 +214,7 @@ def create_codon_dms_substitutions_cleaner(
                 offset=0,
                 mutation_type=CodonMutation,
                 alphabet=DNAAlphabet(),
-                num_workers=final_config.process_workers,
+                num_workers=final_config.process_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -218,7 +224,7 @@ def create_codon_dms_substitutions_cleaner(
                 mutated_sequence_column="mut_seq",
                 sequence_type="dna",
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
 

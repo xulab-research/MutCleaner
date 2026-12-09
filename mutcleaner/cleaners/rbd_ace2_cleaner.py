@@ -6,27 +6,25 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pandas as pd
-
-from .rbd_custom_cleaners import (
-    add_reference_sequences_by_target,
-    mark_wild_type_in_mut_info,
-    standardize_rbd_target_names,
-)
+from ..core.dataset import MutationDataset
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
     apply_mutations_to_sequences,
     average_labels_by_name,
-    convert_to_mutation_dataset_format,
     convert_data_types,
+    convert_to_mutation_dataset_format,
     extract_and_rename_columns,
     filter_and_clean_data,
     read_dataset,
     subtract_labels_by_wt,
-    validate_mutations,
+    validate_mutations
 )
-from ..core.dataset import MutationDataset
-from ..core.pipeline import Pipeline, create_pipeline
+from .rbd_custom_cleaners import (
+    add_reference_sequences_by_target,
+    mark_wild_type_in_mut_info,
+    standardize_rbd_target_names
+)
 
 if TYPE_CHECKING:
     from typing import Any, Dict, List, Optional, Tuple, Union
@@ -171,16 +169,13 @@ class RBDACE2CleanerConfig(BaseCleanerConfig):
                 raise ValueError(f"Reference sequence for target '{target_name}' cannot be empty")
 
 
-def create_rbd_ace2_cleaner(
-    dataset_or_path: Optional[Union[pd.DataFrame, str, Path]] = None,
-    config: Optional[Union[RBDACE2CleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
+def create_rbd_ace2_cleaner(data_path: Union[str, Path], config: Optional[Union[RBDACE2CleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create the RBD ACE2 cleaning pipeline.
 
     Parameters
     ----------
-    dataset_or_path : Optional[Union[pd.DataFrame, str, Path]], default=None
-        Raw RBD ACE2 dataframe or input file path.
+    data_path : Union[str, Path]
+        Input file path to the raw RBD ACE2 dataset.
     config : Optional[Union[RBDACE2CleanerConfig, Dict[str, Any], str, Path]], default=None
         Cleaner configuration object, partial configuration dictionary, JSON path,
         or ``None`` to use the built-in default configuration.
@@ -193,8 +188,10 @@ def create_rbd_ace2_cleaner(
     Raises
     ------
     TypeError
-        If ``dataset_or_path`` or ``config`` uses an unsupported type.
+        If ``data_path`` or ``config`` uses an unsupported type.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
 
     default_config = RBDACE2CleanerConfig()
     if config is None:
@@ -218,29 +215,33 @@ def create_rbd_ace2_cleaner(
     )
     logger.debug("Configuration:\n%s", final_config.get_summary())
 
-    pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+    pipeline = create_pipeline(data_path, final_config.pipeline_name)
     pipeline = (
         pipeline.delayed_then(
+            read_dataset,
+            file_format="csv"
+        )
+        .delayed_then(
             extract_and_rename_columns,
-            column_mapping=final_config.column_mapping,
+            column_mapping=final_config.column_mapping
         )
         .delayed_then(
             convert_data_types,
-            type_conversions=final_config.type_conversions,
+            type_conversions=final_config.type_conversions
         )
         .delayed_then(
             filter_and_clean_data,
-            drop_na_columns=final_config.drop_na_columns,
+            drop_na_columns=final_config.drop_na_columns
         )
         .delayed_then(
             standardize_rbd_target_names,
             target_name_aliases=final_config.target_name_aliases,
-            name_column=target_name_column,
+            name_column=target_name_column
         )
         .delayed_then(
             mark_wild_type_in_mut_info,
             mutation_column=mutation_column,
-            variant_class_column=variant_class_column,
+            variant_class_column=variant_class_column
         )
         .delayed_then(
             validate_mutations,
@@ -250,12 +251,12 @@ def create_rbd_ace2_cleaner(
             offset=1,
             exclude_patterns="WT",
             cache_results=False,
-            num_workers=final_config.validate_mut_workers,
+            num_workers=final_config.validate_mut_workers
         )
         .delayed_then(
             average_labels_by_name,
             name_columns=[target_name_column, mutation_column],
-            label_columns=final_config.label_columns,
+            label_columns=final_config.label_columns
         )
         .delayed_then(
             subtract_labels_by_wt,
@@ -272,7 +273,7 @@ def create_rbd_ace2_cleaner(
             add_reference_sequences_by_target,
             reference_sequences=final_config.reference_sequences,
             name_column=target_name_column,
-            sequence_column="sequence",
+            sequence_column="sequence"
         )
         .delayed_then(
             apply_mutations_to_sequences,
@@ -282,7 +283,7 @@ def create_rbd_ace2_cleaner(
             mutation_sep=",",
             offset=0,
             sequence_type="protein",
-            num_workers=final_config.process_workers,
+            num_workers=final_config.process_workers
         )
         .delayed_then(
             convert_to_mutation_dataset_format,
@@ -291,14 +292,9 @@ def create_rbd_ace2_cleaner(
             sequence_column="sequence",
             mutated_sequence_column="mut_seq",
             label_column=final_config.primary_label_column,
-            offset=0,
+            offset=0
         )
     )
-
-    if isinstance(dataset_or_path, (str, Path)):
-        pipeline.add_delayed_step(read_dataset, 0, file_format="csv")
-    elif dataset_or_path is not None and not isinstance(dataset_or_path, pd.DataFrame):
-        raise TypeError(f"dataset_or_path must be pd.DataFrame, str, Path, or None, got {type(dataset_or_path)}")
 
     return pipeline
 

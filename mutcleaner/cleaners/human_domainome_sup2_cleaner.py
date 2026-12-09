@@ -6,8 +6,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import pandas as pd
-
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
@@ -145,21 +143,18 @@ class HumanDomainomeSup2CleanerConfig(BaseCleanerConfig):
             raise ValueError(f"Missing required column mappings: {missing}")
 
 
-def create_human_domainome_sup2_cleaner(
-    dataset_or_path: Union[str, Path, pd.DataFrame],
-    config: Optional[Union[HumanDomainomeSup2CleanerConfig, Dict[str, Any], str, Path]] = None,
-) -> Pipeline:
-    """Create HumanDomainome ledataset cleaning pipeline - SupplementaryTable2
+def create_human_domainome_sup2_cleaner(data_path: Union[str, Path], config: Optional[Union[HumanDomainomeSup2CleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
+    """Create HumanDomainome dataset cleaning pipeline - SupplementaryTable2
 
     Parameters
     ----------
-    dataset_or_path : Union[pd.DataFrame, str, Path]
-        Raw HumanDomainome dataset DataFrame or file path to HumanDomainome
+    data_path : Union[str, Path]
+        File path to the raw HumanDomainome SupplementaryTable2 dataset
         - File: `SupplementaryTable2.txt` from the article
           'Site-saturation mutagenesis of 500 human protein domains'
-    config : Optional[Union[HumanDomainomeCleanerConfig, Dict[str, Any], str, Path]]
+    config : Optional[Union[HumanDomainomeSup2CleanerConfig, Dict[str, Any], str, Path]]
         Configuration for the cleaning pipeline. Can be:
-        - HumanDomainomeCleanerConfig object
+        - HumanDomainomeSup2CleanerConfig object
         - Dictionary with configuration parameters (merged with defaults)
         - Path to JSON configuration file (str or Path)
         - None (uses default configuration)
@@ -174,7 +169,7 @@ def create_human_domainome_sup2_cleaner(
     FileNotFoundError
         If data file or sequence dictionary file not found
     TypeError
-        If config has invalid type
+        If data_path or config has invalid type
     ValueError
         If configuration validation fails
 
@@ -205,6 +200,9 @@ def create_human_domainome_sup2_cleaner(
     ...     config="config.json"
     ... )
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     # Handle configuration parameter
     if config is None:
         final_config = HumanDomainomeSup2CleanerConfig()
@@ -226,36 +224,40 @@ def create_human_domainome_sup2_cleaner(
 
     try:
         # Create pipeline
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
+                read_dataset,
+                file_format="tsv"
+            )
+            .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping,
+                column_mapping=final_config.column_mapping
             )
             .delayed_then(
                 filter_and_clean_data,
                 filters=final_config.filters,
-                drop_na_columns=final_config.drop_na_columns,
+                drop_na_columns=final_config.drop_na_columns
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions,
+                type_conversions=final_config.type_conversions
             )
             .delayed_then(
                 generate_mutation_strings,
                 name_column=final_config.column_mapping.get("domain_ID", "domain_ID"),
                 wt_aa_column=final_config.column_mapping.get("wt_aa", "wt_aa"),
                 mut_aa_column=final_config.column_mapping.get("mut_aa", "mut_aa"),
-                aa_pos_column=final_config.column_mapping.get("position", "pos"),
+                aa_pos_column=final_config.column_mapping.get("position", "pos")
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column="mut_info",
                 format_mutations=False,
                 offset=0,
-                num_workers=final_config.validation_workers,
+                num_workers=final_config.validation_workers
             )
             .delayed_then(
                 infer_wildtype_sequences,
@@ -264,7 +266,7 @@ def create_human_domainome_sup2_cleaner(
                 sequence_column=final_config.column_mapping.get("aa_seq", "aa_seq"),
                 label_columns=final_config.label_columns,
                 offset=0,
-                num_workers=final_config.infer_wt_workers,
+                num_workers=final_config.infer_wt_workers
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -272,15 +274,9 @@ def create_human_domainome_sup2_cleaner(
                 mutation_column="mut_info",
                 mutated_sequence_column=final_config.column_mapping.get("aa_seq", "aa_seq"),
                 label_column=final_config.primary_label_column,
-                offset=0,
+                offset=0
             )
         )
-
-        # Create pipeline based on dataset_or_path type
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0, file_format="tsv")
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
 
         return pipeline
 

@@ -164,13 +164,13 @@ class TrpBCleanerConfig(BaseCleanerConfig):
         return merged
 
 
-def create_trpb_cleaner(dataset_or_path: Union[pd.DataFrame, str, Path], config: Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
+def create_trpb_cleaner(data_path: Union[str, Path], config: Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]] = None) -> Pipeline:
     """Create TrpB dataset cleaning pipeline.
 
     Parameters
     ----------
-    dataset_or_path : Union[pd.DataFrame, str, Path]
-        Raw dataset DataFrame or file path to a TrpB combinatorial library CSV.
+    data_path : Union[str, Path]
+        File path to a TrpB combinatorial library CSV.
     config : Optional[Union[TrpBCleanerConfig, Dict[str, Any], str, Path]], default=None
         Configuration for the cleaning pipeline. Can be:
         - ``TrpBCleanerConfig`` object
@@ -187,10 +187,13 @@ def create_trpb_cleaner(dataset_or_path: Union[pd.DataFrame, str, Path], config:
     Raises
     ------
     TypeError
-        If ``dataset_or_path`` or ``config`` has an invalid type.
+        If ``data_path`` or ``config`` has an invalid type.
     ValueError
         If configuration validation fails.
     """
+    if not isinstance(data_path, (str, Path)):
+        raise TypeError(f"data_path must be str or Path, got {type(data_path)}")
+
     if config is None:
         final_config = TrpBCleanerConfig()
     elif isinstance(config, TrpBCleanerConfig):
@@ -206,10 +209,13 @@ def create_trpb_cleaner(dataset_or_path: Union[pd.DataFrame, str, Path], config:
     logger.debug(f"Configuration:\n{final_config.get_summary()}")
 
     try:
-        pipeline = create_pipeline(dataset_or_path, final_config.pipeline_name)
+        pipeline = create_pipeline(data_path, final_config.pipeline_name)
 
         pipeline = (
             pipeline.delayed_then(
+                read_dataset
+            )
+            .delayed_then(
                 standardize_trpb_mutation_dataset,
                 positions=final_config.positions
             )
@@ -269,11 +275,6 @@ def create_trpb_cleaner(dataset_or_path: Union[pd.DataFrame, str, Path], config:
                 offset=0
             )
         )
-
-        if isinstance(dataset_or_path, (str, Path)):
-            pipeline.add_delayed_step(read_dataset, 0)
-        elif not isinstance(dataset_or_path, pd.DataFrame):
-            raise TypeError(f"dataset_or_path must be pd.DataFrame or str/Path, got {type(dataset_or_path)}")
 
         return pipeline
 
