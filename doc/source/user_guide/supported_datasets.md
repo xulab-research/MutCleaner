@@ -12,48 +12,39 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+mutcleaner.download_human_domainome_source_file("raw_dataset/Human_Domainome_Dataset", overwrite=True, sub_dataset="Human Domainome Sup2 Dataset")
+# File settings
+dataset_filepath = Path("raw_dataset/Human_Domainome_Dataset/SupplementaryTable2.txt")
+artifact_path = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset")
 
-def main():
-    # Prepare data
-    mutcleaner.download_human_domainome_source_file("raw_dataset/Human_Domainome_Dataset", overwrite=True, sub_dataset="Human Domainome Sup2 Dataset")
-    # File settings
-    dataset_filepath = Path("raw_dataset/Human_Domainome_Dataset/SupplementaryTable2.txt")
-    artifact_path = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+hd_cleaning_pipeline = mutcleaner.cleaners.create_human_domainome_sup2_cleaner(dataset_filepath, config=None)
+hd_cleaning_pipeline, hd_dataset = mutcleaner.cleaners.clean_human_domainome_sup2_dataset(hd_cleaning_pipeline)
 
-    # Clean data
-    hd_cleaning_pipeline = mutcleaner.cleaners.create_human_domainome_sup2_cleaner(dataset_filepath, config=None)
-    hd_cleaning_pipeline, hd_dataset = mutcleaner.cleaners.clean_human_domainome_sup2_dataset(hd_cleaning_pipeline)
+# Save data
+hd_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41586-024-08370-4",
+    "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
+    "measured_property": "Expression",
+    "measurement_type": "Normalized aPCA fitness",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Abundance protein fragment complementation assay (aPCA)"
+})
+hd_dataset.save("cleaned_dataset/cleaned_Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset", save_type="mutcleaner")
+hd_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    hd_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1038/s41586-024-08370-4",
-        "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
-        "measured_property": "Expression",
-        "measurement_type": "Normalized aPCA fitness",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Abundance protein fragment complementation assay (aPCA)"
-    })
-    hd_dataset.save("cleaned_dataset/cleaned_Human_Domainome_Dataset/Human_Domainome_Sup2_Dataset", save_type="mutcleaner")
-    hd_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file and read the object
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file and read the object
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -69,46 +60,37 @@ from pathlib import Path
 
 import mutcleaner
 
+# File settings
+mutcleaner.download_human_domainome_source_file("raw_dataset/Human_Domainome_Dataset", overwrite=True, sub_dataset="Human Domainome Sup4 Dataset")
+artifact_path = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset")
 
-def main():
-    # File settings
-    mutcleaner.download_human_domainome_source_file("raw_dataset/Human_Domainome_Dataset", overwrite=True, sub_dataset="Human Domainome Sup4 Dataset")
-    artifact_path = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+hd_cleaning_pipeline = mutcleaner.cleaners.create_human_domainome_sup4_cleaner(data_path="raw_dataset/Human_Domainome_Dataset/SupplementaryTable4.txt", sequence_source="raw_dataset/Human_Domainome_Dataset/wild_type.fasta", config=None)
+hd_cleaning_pipeline, hd_dataset = mutcleaner.cleaners.clean_human_domainome_sup4_dataset(hd_cleaning_pipeline)
 
-    # Clean data
-    hd_cleaning_pipeline = mutcleaner.cleaners.create_human_domainome_sup4_cleaner(data_path="raw_dataset/Human_Domainome_Dataset/SupplementaryTable4.txt", sequence_source="raw_dataset/Human_Domainome_Dataset/wild_type.fasta", config=None)
-    hd_cleaning_pipeline, hd_dataset = mutcleaner.cleaners.clean_human_domainome_sup4_dataset(hd_cleaning_pipeline)
+# Save data
+hd_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41586-024-08370-4",
+    "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
+    "measured_property": "Stability",
+    "measurement_type": "Sign-reversed scaled homologue-averaged folding ΔΔG",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Abundance protein fragment complementation assay (aPCA) with MoCHI thermodynamic modelling"
+})
+hd_dataset.save("cleaned_dataset/cleaned_Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset", save_type="mutcleaner")
+hd_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    hd_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1038/s41586-024-08370-4",
-        "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
-        "measured_property": "Stability",
-        "measurement_type": "Sign-reversed scaled homologue-averaged folding ΔΔG",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Abundance protein fragment complementation assay (aPCA) with MoCHI thermodynamic modelling"
-    })
-    hd_dataset.save("cleaned_dataset/cleaned_Human_Domainome_Dataset/Human_Domainome_Sup4_Dataset", save_type="mutcleaner")
-    hd_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file and read the object
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file and read the object
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -130,40 +112,31 @@ from pathlib import Path
 
 import mutcleaner
 
+source_dir = Path("raw_dataset/ProteinGym_DMS_Substitutions_Dataset")
+dataset_filepath = source_dir / "ProteinGym_DMS_substitutions.zip"
+metadata_filepath = source_dir / "ProteinGym_metadata.csv"
+if not dataset_filepath.exists():
+    mutcleaner.download_proteingym_source_file(str(source_dir))
 
-def main():
-    source_dir = Path("raw_dataset/ProteinGym_DMS_Substitutions_Dataset")
-    dataset_filepath = source_dir / "ProteinGym_DMS_substitutions.zip"
-    metadata_filepath = source_dir / "ProteinGym_metadata.csv"
-    if not dataset_filepath.exists():
-        mutcleaner.download_proteingym_source_file(str(source_dir))
+artifact_path = Path("logs/ProteinGym_DMS_Substitutions_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/ProteinGym_DMS_Substitutions_Dataset")
 
-    artifact_path = Path("logs/ProteinGym_DMS_Substitutions_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/ProteinGym_DMS_Substitutions_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+pg_cleaning_pipeline = mutcleaner.cleaners.create_proteingym_dms_substitutions_cleaner(dataset_filepath, config={"metadata_path": metadata_filepath})
+pg_cleaning_pipeline, pg_dataset = mutcleaner.cleaners.clean_proteingym_dms_substitutions_dataset(pg_cleaning_pipeline)
 
-    # Clean data
-    pg_cleaning_pipeline = mutcleaner.cleaners.create_proteingym_dms_substitutions_cleaner(dataset_filepath, config={"metadata_path": metadata_filepath})
-    pg_cleaning_pipeline, pg_dataset = mutcleaner.cleaners.clean_proteingym_dms_substitutions_dataset(pg_cleaning_pipeline)
+# Save data
+pg_dataset.save("cleaned_dataset/cleaned_ProteinGym_DMS_Substitutions_Dataset")
+pg_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # Save data
-    pg_dataset.save("cleaned_dataset/cleaned_ProteinGym_DMS_Substitutions_Dataset")
-    pg_cleaning_pipeline.save_artifacts(artifact_path)
+# open the pickle file and read the object
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file and read the object
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -181,50 +154,42 @@ See {py:class}`mutcleaner.cleaners.ProteinGymCleanerConfig` for details.
 Place `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860), in `raw_dataset/DHFR_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner translates the 9-nucleotide saturation window, excludes stop codons and synonymous wild-type variants, and averages `m` within groups of synonymous genotypes. Each exported sequence is the full-length 159-aa chromosomal DHFR protein (UniProt `P0ABQ4` / RefSeq `NP_414590.1`) with the translated amino-acid triple placed at residues 26–28 (zero-based residue indices 25–27).
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/DHFR_Dataset/fitness_data_wt.csv")
+artifact_dir = Path("logs/Protein_DHFR_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/DHFR_Dataset/fitness_data_wt.csv")
-    artifact_dir = Path("logs/Protein_DHFR_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+protein_dhfr_cleaning_pipeline = mutcleaner.cleaners.create_protein_dhfr_cleaner(dataset_filepath, config=None)
+protein_dhfr_cleaning_pipeline, protein_dhfr_dataset = mutcleaner.cleaners.clean_protein_dhfr_dataset(protein_dhfr_cleaning_pipeline)
 
-    # Clean data
-    protein_dhfr_cleaning_pipeline = mutcleaner.cleaners.create_protein_dhfr_cleaner(dataset_filepath, config=None)
-    protein_dhfr_cleaning_pipeline, protein_dhfr_dataset = mutcleaner.cleaners.clean_protein_dhfr_dataset(protein_dhfr_cleaning_pipeline)
+# Save data
+protein_dhfr_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1126/science.adh3860",
+    "source_url": "https://doi.org/10.1126/science.adh3860",
+    "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
+    "source_table": "fitness_data_wt.csv",
+    "source_column": "m",
+    "reference_scope": "Full 159-aa chromosomal DHFR protein",
+    "reference_accession": "UniProt P0ABQ4 (RefSeq NP_414590.1)",
+    "source_residue_range": [26, 28],
+    "measured_property": "Organismal Fitness",
+    "measurement_type": "Mean relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression across synonymous genotypes",
+    "label_unit": "per generation",
+    "label_direction": "higher_is_more",
+    "assay": "Pooled competitive growth selection under trimethoprim (0.4 µg/mL)"
+})
+protein_dhfr_dataset.save("cleaned_dataset/cleaned_Protein_DHFR_Dataset", save_type="mutcleaner")
+protein_dhfr_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    # Save data
-    protein_dhfr_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1126/science.adh3860",
-        "source_url": "https://doi.org/10.1126/science.adh3860",
-        "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
-        "source_table": "fitness_data_wt.csv",
-        "source_column": "m",
-        "reference_scope": "Full 159-aa chromosomal DHFR protein",
-        "reference_accession": "UniProt P0ABQ4 (RefSeq NP_414590.1)",
-        "source_residue_range": [26, 28],
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "Mean relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression across synonymous genotypes",
-        "label_unit": "per generation",
-        "label_direction": "higher_is_more",
-        "assay": "Pooled competitive growth selection under trimethoprim (0.4 µg/mL)"
-    })
-    protein_dhfr_dataset.save("cleaned_dataset/cleaned_Protein_DHFR_Dataset", save_type="mutcleaner")
-    protein_dhfr_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in protein_dhfr_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in protein_dhfr_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -245,49 +210,40 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare dataset
+mutcleaner.download_protein_cdna_proteolysis_source_file("raw_dataset/Protein_cDNA_Proteolysis_Dataset", overwrite=True)
 
-def main():
-    # Prepare dataset
-    mutcleaner.download_protein_cdna_proteolysis_source_file("raw_dataset/Protein_cDNA_Proteolysis_Dataset", overwrite=True)
+# File settings
+dataset_filepath = Path("raw_dataset/Protein_cDNA_Proteolysis_Dataset/Tsuboyama2023_Dataset2_Dataset3_20230416.csv")
+artifact_path = Path("logs/Protein_cDNA_Proteolysis_ddG_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Protein_cDNA_Proteolysis_ddG_Dataset")
 
-    # File settings
-    dataset_filepath = Path("raw_dataset/Protein_cDNA_Proteolysis_Dataset/Tsuboyama2023_Dataset2_Dataset3_20230416.csv")
-    artifact_path = Path("logs/Protein_cDNA_Proteolysis_ddG_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Protein_cDNA_Proteolysis_ddG_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+cdna_cleaning_pipeline = mutcleaner.cleaners.create_cdna_proteolysis_cleaner(dataset_filepath)
+cdna_cleaning_pipeline, cdna_dataset = mutcleaner.cleaners.clean_cdna_proteolysis_dataset(cdna_cleaning_pipeline)
 
-    # Clean data
-    cdna_cleaning_pipeline = mutcleaner.cleaners.create_cdna_proteolysis_cleaner(dataset_filepath)
-    cdna_cleaning_pipeline, cdna_dataset = mutcleaner.cleaners.clean_cdna_proteolysis_dataset(cdna_cleaning_pipeline)
+# Save data
+cdna_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41586-023-06328-6",
+    "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
+    "measured_property": "Stability",
+    "measurement_type": "ΔΔG",
+    "label_unit": "kcal/mol",
+    "label_direction": "higher_is_more",
+    "assay": "cDNA display proteolysis"
+})
+cdna_dataset.save("cleaned_dataset/cleaned_Protein_cDNA_Proteolysis_ddG_Dataset")
+cdna_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # Save data
-    cdna_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1038/s41586-023-06328-6",
-        "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
-        "measured_property": "Stability",
-        "measurement_type": "ΔΔG",
-        "label_unit": "kcal/mol",
-        "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis"
-    })
-    cdna_dataset.save("cleaned_dataset/cleaned_Protein_cDNA_Proteolysis_ddG_Dataset")
-    cdna_cleaning_pipeline.save_artifacts(artifact_path)
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### ΔG as Label
@@ -301,55 +257,46 @@ from pathlib import Path
 
 import mutcleaner
 
+# Set cleaning configs
+cdna_cleaning_config = mutcleaner.cleaners.CDNAProteolysisCleanerConfig()
+cdna_cleaning_config.column_mapping = {
+    "WT_name": "name",
+    "aa_seq": "mut_seq",
+    "mut_type": "mut_info",
+    "dG_ML": "label_cDNAProteolysis",
+}
 
-def main():
-    # Set cleaning configs
-    cdna_cleaning_config = mutcleaner.cleaners.CDNAProteolysisCleanerConfig()
-    cdna_cleaning_config.column_mapping = {
-        "WT_name": "name",
-        "aa_seq": "mut_seq",
-        "mut_type": "mut_info",
-        "dG_ML": "label_cDNAProteolysis",
-    }
-    
-    # File settings
-    dataset_filepath = Path("raw_dataset/Protein_cDNA_Proteolysis_Dataset/Tsuboyama2023_Dataset2_Dataset3_20230416.csv")
-    artifact_path = Path("logs/Protein_cDNA_Proteolysis_dG_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Protein_cDNA_Proteolysis_dG_Dataset")
+# File settings
+dataset_filepath = Path("raw_dataset/Protein_cDNA_Proteolysis_Dataset/Tsuboyama2023_Dataset2_Dataset3_20230416.csv")
+artifact_path = Path("logs/Protein_cDNA_Proteolysis_dG_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Protein_cDNA_Proteolysis_dG_Dataset")
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    # Clean data
-    cdna_cleaning_pipeline = mutcleaner.cleaners.create_cdna_proteolysis_cleaner(dataset_filepath, cdna_cleaning_config)
-    cdna_cleaning_pipeline, cdna_dataset = mutcleaner.cleaners.clean_cdna_proteolysis_dataset(cdna_cleaning_pipeline)
+# Clean data
+cdna_cleaning_pipeline = mutcleaner.cleaners.create_cdna_proteolysis_cleaner(dataset_filepath, cdna_cleaning_config)
+cdna_cleaning_pipeline, cdna_dataset = mutcleaner.cleaners.clean_cdna_proteolysis_dataset(cdna_cleaning_pipeline)
 
-    # Save data
-    cdna_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1038/s41586-023-06328-6",
-        "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
-        "measured_property": "Stability",
-        "measurement_type": "ΔG",
-        "label_unit": "kcal/mol",
-        "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis"
-    })
-    cdna_dataset.save("cleaned_dataset/cleaned_Protein_cDNA_Proteolysis_dG_Dataset")
-    cdna_cleaning_pipeline.save_artifacts(artifact_path)
+# Save data
+cdna_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41586-023-06328-6",
+    "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
+    "measured_property": "Stability",
+    "measurement_type": "ΔG",
+    "label_unit": "kcal/mol",
+    "label_direction": "higher_is_more",
+    "assay": "cDNA display proteolysis"
+})
+cdna_dataset.save("cleaned_dataset/cleaned_Protein_cDNA_Proteolysis_dG_Dataset")
+cdna_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -367,50 +314,41 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+downloaded_files = mutcleaner.download_ddg_dtm_source_file("raw_dataset/ddG_Dataset", dataset_type="ddg", overwrite=True, sub_dataset=None)
 
-def main():
-    # Prepare data
-    downloaded_files = mutcleaner.download_ddg_dtm_source_file("raw_dataset/ddG_Dataset", dataset_type="ddg", overwrite=True, sub_dataset=None)
+# File settings
+for dataset_filepath in sorted(downloaded_files.values()):
+    data_file = Path(dataset_filepath).stem
+    artifact_path = Path(f"logs/ddG_Dataset/{data_file}/artifacts.pkl")
+    artifact_csv_dir = Path(f"logs/ddG_Dataset/{data_file}")
 
-    # File settings
-    for dataset_filepath in sorted(downloaded_files.values()):
-        data_file = Path(dataset_filepath).stem
-        artifact_path = Path(f"logs/ddG_Dataset/{data_file}/artifacts.pkl")
-        artifact_csv_dir = Path(f"logs/ddG_Dataset/{data_file}")
+    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-        artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+    # Clean data
+    ddgdtm_cleaning_pipeline = mutcleaner.cleaners.create_ddg_dtm_cleaner(dataset_filepath, config=None)
+    ddgdtm_cleaning_pipeline, ddgdtm_dataset = mutcleaner.cleaners.clean_ddg_dtm_dataset(ddgdtm_cleaning_pipeline)
 
-        # Clean data
-        ddgdtm_cleaning_pipeline = mutcleaner.cleaners.create_ddg_dtm_cleaner(dataset_filepath, config=None)
-        ddgdtm_cleaning_pipeline, ddgdtm_dataset = mutcleaner.cleaners.clean_ddg_dtm_dataset(ddgdtm_cleaning_pipeline)
+    # Save data
+    ddgdtm_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/s43588-024-00716-2",
+        "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
+        "measured_property": "Stability",
+        "measurement_type": "ΔΔG",
+        "label_unit": "kcal/mol",
+        "label_direction": "higher_is_more",
+        "assay": "Protein unfolding measurements (multiple methods)"
+    })
+    ddgdtm_dataset.save(f"cleaned_dataset/cleaned_ddG_Dataset/{data_file}", save_type="mutcleaner")
+    ddgdtm_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-        # Save data
-        ddgdtm_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": "10.1038/s43588-024-00716-2",
-            "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
-            "measured_property": "Stability",
-            "measurement_type": "ΔΔG",
-            "label_unit": "kcal/mol",
-            "label_direction": "higher_is_more",
-            "assay": "Protein unfolding measurements (multiple methods)"
-        })
-        ddgdtm_dataset.save(f"cleaned_dataset/cleaned_ddG_Dataset/{data_file}", save_type="mutcleaner")
-        ddgdtm_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+    # open the pickle file
+    with open(artifact_path, "rb") as file:
+        artifacts = pickle.load(file)
 
-        # open the pickle file
-        with open(artifact_path, "rb") as file:
-            artifacts = pickle.load(file)
-
-        for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+    for artifact_name, artifact_df in artifacts.items():
+        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -429,50 +367,41 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+downloaded_files = mutcleaner.download_ddg_dtm_source_file("raw_dataset/dTm_Dataset", dataset_type="dtm", overwrite=True, sub_dataset=None)
 
-def main():
-    # Prepare data
-    downloaded_files = mutcleaner.download_ddg_dtm_source_file("raw_dataset/dTm_Dataset", dataset_type="dtm", overwrite=True, sub_dataset=None)
+# File settings
+for dataset_filepath in sorted(downloaded_files.values()):
+    data_file = Path(dataset_filepath).stem
+    artifact_path = Path(f"logs/dTm_Dataset/{data_file}/artifacts.pkl")
+    artifact_csv_dir = Path(f"logs/dTm_Dataset/{data_file}")
 
-    # File settings
-    for dataset_filepath in sorted(downloaded_files.values()):
-        data_file = Path(dataset_filepath).stem
-        artifact_path = Path(f"logs/dTm_Dataset/{data_file}/artifacts.pkl")
-        artifact_csv_dir = Path(f"logs/dTm_Dataset/{data_file}")
+    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-        artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+    # Clean data
+    ddgdtm_cleaning_pipeline = mutcleaner.cleaners.create_ddg_dtm_cleaner(dataset_filepath, config=None)
+    ddgdtm_cleaning_pipeline, ddgdtm_dataset = mutcleaner.cleaners.clean_ddg_dtm_dataset(ddgdtm_cleaning_pipeline)
 
-        # Clean data
-        ddgdtm_cleaning_pipeline = mutcleaner.cleaners.create_ddg_dtm_cleaner(dataset_filepath, config=None)
-        ddgdtm_cleaning_pipeline, ddgdtm_dataset = mutcleaner.cleaners.clean_ddg_dtm_dataset(ddgdtm_cleaning_pipeline)
+    # Save data
+    ddgdtm_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/s43588-024-00716-2",
+        "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
+        "measured_property": "Stability",
+        "measurement_type": "ΔTm",
+        "label_unit": "°C",
+        "label_direction": "higher_is_more",
+        "assay": "Thermal denaturation measurements (multiple methods)"
+    })
+    ddgdtm_dataset.save(f"cleaned_dataset/cleaned_dTm_Dataset/{data_file}", save_type="mutcleaner")
+    ddgdtm_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-        # Save data
-        ddgdtm_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": "10.1038/s43588-024-00716-2",
-            "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
-            "measured_property": "Stability",
-            "measurement_type": "ΔTm",
-            "label_unit": "°C",
-            "label_direction": "higher_is_more",
-            "assay": "Thermal denaturation measurements (multiple methods)"
-        })
-        ddgdtm_dataset.save(f"cleaned_dataset/cleaned_dTm_Dataset/{data_file}", save_type="mutcleaner")
-        ddgdtm_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+    # open the pickle file
+    with open(artifact_path, "rb") as file:
+        artifacts = pickle.load(file)
 
-        # open the pickle file
-        with open(artifact_path, "rb") as file:
-            artifacts = pickle.load(file)
-
-        for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+    for artifact_name, artifact_df in artifacts.items():
+        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -497,58 +426,49 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare dataset
+mutcleaner.download_archstabms1e10_source_file("raw_dataset/ArchStabMS1E10_Epistasis_Dataset", overwrite=True, sub_dataset="ArchStabMS1E10_Epistasis_Sup4_Dataset")
 
-def main():
-    # Prepare dataset
-    mutcleaner.download_archstabms1e10_source_file("raw_dataset/ArchStabMS1E10_Epistasis_Dataset", overwrite=True, sub_dataset="ArchStabMS1E10_Epistasis_Sup4_Dataset")
+# File settings
+dataset_filepath = Path("raw_dataset/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset.csv")
+artifact_path = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset")
 
-    # File settings
-    dataset_filepath = Path("raw_dataset/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset.csv")
-    artifact_path = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+archstabms1e10_sup4_cleaning_pipeline = mutcleaner.cleaners.create_archstabms_1e10_sup4_cleaner(dataset_filepath, config=None)
+archstabms1e10_sup4_cleaning_pipeline, archstabms1e10_sup4_dataset = mutcleaner.cleaners.clean_archstabms_1e10_sup4_dataset(archstabms1e10_sup4_cleaning_pipeline)
 
-    # Clean data
-    archstabms1e10_sup4_cleaning_pipeline = mutcleaner.cleaners.create_archstabms_1e10_sup4_cleaner(dataset_filepath, config=None)
-    archstabms1e10_sup4_cleaning_pipeline, archstabms1e10_sup4_dataset = mutcleaner.cleaners.clean_archstabms_1e10_sup4_dataset(archstabms1e10_sup4_cleaning_pipeline)
+# Save data
+assay_metadata = {
+    "Abundance": ("Expression", "Abundance fitness", "AbundancePCA"),
+    "Binding": ("Binding", "Binding fitness", "BindingPCA")
+}
+for reference_id in archstabms1e10_sup4_dataset.list_reference_sequences():
+    phenotype = reference_id.rsplit("_", 1)[1]
+    measured_property, measurement_type, assay = assay_metadata[phenotype]
+    reference_dataset = archstabms1e10_sup4_dataset.filter_by_reference(reference_id)
+    reference_dataset.name = archstabms1e10_sup4_dataset.name
+    reference_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/s41586-024-07966-0",
+        "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
+        "measured_property": measured_property,
+        "measurement_type": measurement_type,
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": assay
+    })
+    reference_dataset.save("cleaned_dataset/cleaned_ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset", save_type="mutcleaner")
+archstabms1e10_sup4_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    assay_metadata = {
-        "Abundance": ("Expression", "Abundance fitness", "AbundancePCA"),
-        "Binding": ("Binding", "Binding fitness", "BindingPCA")
-    }
-    for reference_id in archstabms1e10_sup4_dataset.list_reference_sequences():
-        phenotype = reference_id.rsplit("_", 1)[1]
-        measured_property, measurement_type, assay = assay_metadata[phenotype]
-        reference_dataset = archstabms1e10_sup4_dataset.filter_by_reference(reference_id)
-        reference_dataset.name = archstabms1e10_sup4_dataset.name
-        reference_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": "10.1038/s41586-024-07966-0",
-            "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
-            "measured_property": measured_property,
-            "measurement_type": measurement_type,
-            "label_unit": "dimensionless",
-            "label_direction": "higher_is_more",
-            "assay": assay
-        })
-        reference_dataset.save("cleaned_dataset/cleaned_ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup4_Dataset", save_type="mutcleaner")
-    archstabms1e10_sup4_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -573,58 +493,49 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare dataset
+mutcleaner.download_archstabms1e10_source_file("raw_dataset/ArchStabMS1E10_Epistasis_Dataset", overwrite=True, sub_dataset="ArchStabMS1E10_Epistasis_Sup5_Dataset")
 
-def main():
-    # Prepare dataset
-    mutcleaner.download_archstabms1e10_source_file("raw_dataset/ArchStabMS1E10_Epistasis_Dataset", overwrite=True, sub_dataset="ArchStabMS1E10_Epistasis_Sup5_Dataset")
+# File settings
+dataset_filepath = Path("raw_dataset/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset.csv")
+artifact_path = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset/")
 
-    # File settings
-    dataset_filepath = Path("raw_dataset/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset.csv")
-    artifact_path = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset/")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+archstabms1e10_sup5_cleaning_pipeline = mutcleaner.cleaners.create_archstabms_1e10_sup5_cleaner(dataset_filepath, config=None)
+archstabms1e10_sup5_cleaning_pipeline, archstabms1e10_sup5_dataset = mutcleaner.cleaners.clean_archstabms_1e10_sup5_dataset(archstabms1e10_sup5_cleaning_pipeline)
 
-    # Clean data
-    archstabms1e10_sup5_cleaning_pipeline = mutcleaner.cleaners.create_archstabms_1e10_sup5_cleaner(dataset_filepath, config=None)
-    archstabms1e10_sup5_cleaning_pipeline, archstabms1e10_sup5_dataset = mutcleaner.cleaners.clean_archstabms_1e10_sup5_dataset(archstabms1e10_sup5_cleaning_pipeline)
+# Save data
+trait_metadata = {
+    "Folding": ("Stability", "Folding free energy change (ΔΔG_f)"),
+    "Binding": ("Binding", "Binding free energy change (ΔΔG_b)")
+}
+for reference_id in archstabms1e10_sup5_dataset.list_reference_sequences():
+    library, trait = reference_id.split("_")
+    measured_property, measurement_type = trait_metadata[trait]
+    reference_dataset = archstabms1e10_sup5_dataset.filter_by_reference(reference_id)
+    reference_dataset.name = archstabms1e10_sup5_dataset.name
+    reference_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/s41586-024-07966-0",
+        "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
+        "measured_property": measured_property,
+        "measurement_type": measurement_type,
+        "label_unit": "kcal/mol",
+        "label_direction": "lower_is_more",
+        "assay": "AbundancePCA and BindingPCA" if library == "3" else "AbundancePCA"
+    })
+    reference_dataset.save("cleaned_dataset/cleaned_ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset", save_type="mutcleaner")
+archstabms1e10_sup5_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    trait_metadata = {
-        "Folding": ("Stability", "Folding free energy change (ΔΔG_f)"),
-        "Binding": ("Binding", "Binding free energy change (ΔΔG_b)")
-    }
-    for reference_id in archstabms1e10_sup5_dataset.list_reference_sequences():
-        library, trait = reference_id.split("_")
-        measured_property, measurement_type = trait_metadata[trait]
-        reference_dataset = archstabms1e10_sup5_dataset.filter_by_reference(reference_id)
-        reference_dataset.name = archstabms1e10_sup5_dataset.name
-        reference_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": "10.1038/s41586-024-07966-0",
-            "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
-            "measured_property": measured_property,
-            "measurement_type": measurement_type,
-            "label_unit": "kcal/mol",
-            "label_direction": "lower_is_more",
-            "assay": "AbundancePCA and BindingPCA" if library == "3" else "AbundancePCA"
-        })
-        reference_dataset.save("cleaned_dataset/cleaned_ArchStabMS1E10_Epistasis_Dataset/ArchStabMS1E10_Epistasis_Sup5_Dataset", save_type="mutcleaner")
-    archstabms1e10_sup5_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -659,49 +570,40 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare dataset
+mutcleaner.download_antitoxin_pard3_source_file("raw_dataset/Antitoxin_ParD3_Epistasis_Dataset", overwrite=True)
 
-def main():
-    # Prepare dataset
-    mutcleaner.download_antitoxin_pard3_source_file("raw_dataset/Antitoxin_ParD3_Epistasis_Dataset", overwrite=True)
+# File settings
+dataset_file_path = Path("raw_dataset/Antitoxin_ParD3_Epistasis_Dataset/Antitoxin_ParD3_Epistasis_Dataset.csv")
+artifact_path = Path("logs/Antitoxin_ParD3_Epistasis_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Antitoxin_ParD3_Epistasis_Dataset")
 
-    # File settings
-    dataset_file_path = Path("raw_dataset/Antitoxin_ParD3_Epistasis_Dataset/Antitoxin_ParD3_Epistasis_Dataset.csv")
-    artifact_path = Path("logs/Antitoxin_ParD3_Epistasis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Antitoxin_ParD3_Epistasis_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+antitoxin_pard3_cleaning_pipeline = mutcleaner.cleaners.create_antitoxin_pard3_cleaner(dataset_file_path, config=None)
+antitoxin_pard3_cleaning_pipeline, antitoxin_pard3_dataset = mutcleaner.cleaners.clean_antitoxin_pard3_dataset(antitoxin_pard3_cleaning_pipeline)
 
-    # Clean data
-    antitoxin_pard3_cleaning_pipeline = mutcleaner.cleaners.create_antitoxin_pard3_cleaner(dataset_file_path, config=None)
-    antitoxin_pard3_cleaning_pipeline, antitoxin_pard3_dataset = mutcleaner.cleaners.clean_antitoxin_pard3_dataset(antitoxin_pard3_cleaning_pipeline)
+# Save data
+antitoxin_pard3_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41559-022-01688-0",
+    "source_url": "https://www.nature.com/articles/s41559-022-01688-0",
+    "measured_property": "Organismal Fitness",
+    "measurement_type": "Normalized fitness difference (variant minus wild type)",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Pooled competitive growth assay"
+})
+antitoxin_pard3_dataset.save("cleaned_dataset/cleaned_Antitoxin_ParD3_Epistasis_Dataset", save_type="mutcleaner")
+antitoxin_pard3_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    antitoxin_pard3_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1038/s41559-022-01688-0",
-        "source_url": "https://www.nature.com/articles/s41559-022-01688-0",
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "Normalized fitness difference (variant minus wild type)",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Pooled competitive growth assay"
-    })
-    antitoxin_pard3_dataset.save("cleaned_dataset/cleaned_Antitoxin_ParD3_Epistasis_Dataset", save_type="mutcleaner")
-    antitoxin_pard3_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -715,47 +617,39 @@ See {py:class}`mutcleaner.cleaners.AntitoxinParD3CleanerConfig` for details.
 Place `GSE153897_Variant_fitness.csv.gz` from [GEO](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897), published with [Lite et al.](https://doi.org/10.7554/eLife.60924), in `raw_dataset/ParD3_ParE2_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner exports `W_ParE2` minus the wild-type ParE2 measurement. ParE3 measurements are omitted from this cleaner; see the Antitoxin ParD3 Epistasis Dataset above for the existing CoVES ParE3 assay.
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/ParD3_ParE2_Dataset/GSE153897_Variant_fitness.csv.gz")
+artifact_dir = Path("logs/ParD3_ParE2_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/ParD3_ParE2_Dataset/GSE153897_Variant_fitness.csv.gz")
-    artifact_dir = Path("logs/ParD3_ParE2_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+pard3_pare2_cleaning_pipeline = mutcleaner.cleaners.create_pard3_pare2_cleaner(dataset_filepath, config=None)
+pard3_pare2_cleaning_pipeline, pard3_pare2_dataset = mutcleaner.cleaners.clean_pard3_pare2_dataset(pard3_pare2_cleaning_pipeline)
 
-    # Clean data
-    pard3_pare2_cleaning_pipeline = mutcleaner.cleaners.create_pard3_pare2_cleaner(dataset_filepath, config=None)
-    pard3_pare2_cleaning_pipeline, pard3_pare2_dataset = mutcleaner.cleaners.clean_pard3_pare2_dataset(pard3_pare2_cleaning_pipeline)
+# Save data
+pard3_pare2_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.7554/eLife.60924",
+    "source_url": "https://doi.org/10.7554/eLife.60924",
+    "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897",
+    "source_table": "GSE153897_Variant_fitness.csv.gz",
+    "source_column": "W_ParE2",
+    "measured_property": "Organismal Fitness",
+    "measurement_type": "ParE2 fitness minus the measured wild-type score",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "ParE2 neutralization by pooled growth selection"
+})
+pard3_pare2_dataset.save("cleaned_dataset/cleaned_ParD3_ParE2_Dataset", save_type="mutcleaner")
+pard3_pare2_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    # Save data
-    pard3_pare2_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.7554/eLife.60924",
-        "source_url": "https://doi.org/10.7554/eLife.60924",
-        "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897",
-        "source_table": "GSE153897_Variant_fitness.csv.gz",
-        "source_column": "W_ParE2",
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "ParE2 fitness minus the measured wild-type score",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "ParE2 neutralization by pooled growth selection"
-    })
-    pard3_pare2_dataset.save("cleaned_dataset/cleaned_ParD3_ParE2_Dataset", save_type="mutcleaner")
-    pard3_pare2_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in pard3_pare2_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in pard3_pare2_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -820,51 +714,42 @@ TRPB_LIBRARIES = {
     }
 }
 
+raw_dir = Path("raw_dataset/TrpB_Epistasis_Dataset")
 
-def main():
-    raw_dir = Path("raw_dataset/TrpB_Epistasis_Dataset")
+for sub_name, spec in TRPB_LIBRARIES.items():
+    # File settings
+    dataset_filepath = raw_dir / spec["filename"]
+    artifact_csv_dir = Path("logs/TrpB_Epistasis_Dataset") / sub_name
+    artifact_path = artifact_csv_dir / "artifacts.pkl"
+    output_dir = Path("cleaned_dataset/cleaned_TrpB_Epistasis_Dataset") / sub_name
 
-    for sub_name, spec in TRPB_LIBRARIES.items():
-        # File settings
-        dataset_filepath = raw_dir / spec["filename"]
-        artifact_csv_dir = Path("logs/TrpB_Epistasis_Dataset") / sub_name
-        artifact_path = artifact_csv_dir / "artifacts.pkl"
-        output_dir = Path("cleaned_dataset/cleaned_TrpB_Epistasis_Dataset") / sub_name
+    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-        artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+    # Clean data
+    config = {"positions": spec["positions"], "pipeline_name": f"TrpB {sub_name} Cleaning Pipeline"}
+    trpb_cleaning_pipeline = mutcleaner.cleaners.create_trpb_cleaner(dataset_filepath, config=config)
+    trpb_cleaning_pipeline, trpb_dataset = mutcleaner.cleaners.clean_trpb_dataset(trpb_cleaning_pipeline)
 
-        # Clean data
-        config = {"positions": spec["positions"], "pipeline_name": f"TrpB {sub_name} Cleaning Pipeline"}
-        trpb_cleaning_pipeline = mutcleaner.cleaners.create_trpb_cleaner(dataset_filepath, config=config)
-        trpb_cleaning_pipeline, trpb_dataset = mutcleaner.cleaners.clean_trpb_dataset(trpb_cleaning_pipeline)
+    # Save data
+    trpb_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1073/pnas.2400439121",
+        "source_url": "https://www.pnas.org/doi/10.1073/pnas.2400439121",
+        "measured_property": "Organismal Fitness",
+        "measurement_type": "Normalized growth fitness difference (variant minus library-specific parent)",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "Pooled-culture enrichment assay"
+    })
+    trpb_dataset.save(output_dir, save_type="mutcleaner")
+    trpb_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-        # Save data
-        trpb_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": "10.1073/pnas.2400439121",
-            "source_url": "https://www.pnas.org/doi/10.1073/pnas.2400439121",
-            "measured_property": "Organismal Fitness",
-            "measurement_type": "Normalized growth fitness difference (variant minus library-specific parent)",
-            "label_unit": "dimensionless",
-            "label_direction": "higher_is_more",
-            "assay": "Pooled-culture enrichment assay"
-        })
-        trpb_dataset.save(output_dir, save_type="mutcleaner")
-        trpb_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+    # Export artifacts as CSV
+    with open(artifact_path, "rb") as file:
+        artifacts = pickle.load(file)
 
-        # Export artifacts as CSV
-        with open(artifact_path, "rb") as file:
-            artifacts = pickle.load(file)
-
-        for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+    for artifact_name, artifact_df in artifacts.items():
+        artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -884,48 +769,39 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+mutcleaner.download_protein_human_myoglobin_source_file("raw_dataset/Protein_Human_Myoglobin_Epistasis_Dataset", overwrite=True)
+# File settings
+dataset_filepath = Path("raw_dataset/Protein_Human_Myoglobin_Epistasis_Dataset/Protein_Human_Myoglobin_Epistasis_Dataset.csv")
+artifact_path = Path("logs/Protein_Human_Myoglobin_Epistasis_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Protein_Human_Myoglobin_Epistasis_Dataset")
 
-def main():
-    # Prepare data
-    mutcleaner.download_protein_human_myoglobin_source_file("raw_dataset/Protein_Human_Myoglobin_Epistasis_Dataset", overwrite=True)
-    # File settings
-    dataset_filepath = Path("raw_dataset/Protein_Human_Myoglobin_Epistasis_Dataset/Protein_Human_Myoglobin_Epistasis_Dataset.csv")
-    artifact_path = Path("logs/Protein_Human_Myoglobin_Epistasis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Protein_Human_Myoglobin_Epistasis_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+pipeline = mutcleaner.cleaners.create_protein_human_myoglobin_cleaner(dataset_filepath, config=None)
+pipeline, dataset = mutcleaner.cleaners.clean_protein_human_myoglobin_dataset(pipeline)
 
-    # Clean data
-    pipeline = mutcleaner.cleaners.create_protein_human_myoglobin_cleaner(dataset_filepath, config=None)
-    pipeline, dataset = mutcleaner.cleaners.clean_protein_human_myoglobin_dataset(pipeline)
+# Save data
+dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1002/pro.70112",
+    "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
+    "measured_property": "Expression",
+    "measurement_type": "Expression fitness score",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing"
+})
+dataset.save("cleaned_dataset/cleaned_Protein_Human_Myoglobin_Epistasis_Dataset", save_type="mutcleaner")
+pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1002/pro.70112",
-        "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
-        "measured_property": "Expression",
-        "measurement_type": "Expression fitness score",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing"
-    })
-    dataset.save("cleaned_dataset/cleaned_Protein_Human_Myoglobin_Epistasis_Dataset", save_type="mutcleaner")
-    pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file and read the object
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file and read the object
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -939,51 +815,43 @@ See {py:class}`mutcleaner.cleaners.ProteinHumanMyoglobinCleanerConfig` for detai
 Place `PhoQ.xlsx` from [CLADE](https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx) (originally measured by [Podgornaia and Laub](https://www.science.org/doi/10.1126/science.1257360)) and the matching full-length 486-aa *E. coli* K-12 PhoQ reference FASTA ([UniProt P23837](https://www.uniprot.org/uniprotkb/P23837/entry)) in `raw_dataset/PhoQ_Dataset/`, and run the example from the directory containing `raw_dataset/`. The cleaner expands the four mutated interface positions (`A284`, `V285`, `S288`, `T289`; zero-based indices `283`, `284`, `287`, `288`), removes the wild-type `AVST` row, and divides the workbook's high-Mg²⁺ FACS enrichment `Fitness` by the measured wild-type value (`WT = 1`).
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/PhoQ_Dataset/PhoQ.xlsx")
+reference_fasta = Path("raw_dataset/PhoQ_Dataset/P23837.fasta")
+artifact_dir = Path("logs/PhoQ_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/PhoQ_Dataset/PhoQ.xlsx")
-    reference_fasta = Path("raw_dataset/PhoQ_Dataset/P23837.fasta")
-    artifact_dir = Path("logs/PhoQ_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+phoq_cleaning_pipeline = mutcleaner.cleaners.create_phoq_cleaner(dataset_filepath, config=None, reference_fasta=reference_fasta)
+phoq_cleaning_pipeline, phoq_dataset = mutcleaner.cleaners.clean_phoq_dataset(phoq_cleaning_pipeline)
 
-    # Clean data
-    phoq_cleaning_pipeline = mutcleaner.cleaners.create_phoq_cleaner(dataset_filepath, config=None, reference_fasta=reference_fasta)
-    phoq_cleaning_pipeline, phoq_dataset = mutcleaner.cleaners.clean_phoq_dataset(phoq_cleaning_pipeline)
+# Save data
+phoq_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1126/science.1257360",
+    "source_url": "https://www.science.org/doi/10.1126/science.1257360",
+    "source_data_url": "https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx",
+    "source_table": "PhoQ.xlsx",
+    "source_column": "Fitness",
+    "reference_scope": "Full 486-aa E. coli K-12 PhoQ sensor histidine kinase",
+    "reference_accession": "UniProt P23837",
+    "source_residue_positions": [284, 285, 288, 289],
+    "measured_property": "Activity",
+    "measurement_type": "High-Mg2+ FACS enrichment ratio divided by the measured wild-type value (WT = 1)",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "High-Mg2+ FACS enrichment of PmgrB-yfp reporter cells in the wild-type activity gate"
+})
+phoq_dataset.save("cleaned_dataset/cleaned_PhoQ_Dataset", save_type="mutcleaner")
+phoq_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    # Save data
-    phoq_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1126/science.1257360",
-        "source_url": "https://www.science.org/doi/10.1126/science.1257360",
-        "source_data_url": "https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx",
-        "source_table": "PhoQ.xlsx",
-        "source_column": "Fitness",
-        "reference_scope": "Full 486-aa E. coli K-12 PhoQ sensor histidine kinase",
-        "reference_accession": "UniProt P23837",
-        "source_residue_positions": [284, 285, 288, 289],
-        "measured_property": "Activity",
-        "measurement_type": "High-Mg2+ FACS enrichment ratio divided by the measured wild-type value (WT = 1)",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "High-Mg2+ FACS enrichment of PmgrB-yfp reporter cells in the wild-type activity gate"
-    })
-    phoq_dataset.save("cleaned_dataset/cleaned_PhoQ_Dataset", save_type="mutcleaner")
-    phoq_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in phoq_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in phoq_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1004,49 +872,40 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+mutcleaner.download_ctxm_source_file("raw_dataset/CTXM_Epistasis_Dataset", overwrite=True, sub_dataset="CTXM_Ampicillin_Epistasis_Dataset")
 
-def main():
-    # Prepare data
-    mutcleaner.download_ctxm_source_file("raw_dataset/CTXM_Epistasis_Dataset", overwrite=True, sub_dataset="CTXM_Ampicillin_Epistasis_Dataset")
+# File settings
+dataset_filepath = Path("raw_dataset/CTXM_Epistasis_Dataset/Doubles_A3_processed.txt")
+artifact_path = Path("logs/CTXM_Ampicillin_Epistasis_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/CTXM_Ampicillin_Epistasis_Dataset")
 
-    # File settings
-    dataset_filepath = Path("raw_dataset/CTXM_Epistasis_Dataset/Doubles_A3_processed.txt")
-    artifact_path = Path("logs/CTXM_Ampicillin_Epistasis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/CTXM_Ampicillin_Epistasis_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+ctxm_cleaning_pipeline = mutcleaner.cleaners.create_ctxm_cleaner(dataset_filepath)
+ctxm_cleaning_pipeline, ctxm_dataset = mutcleaner.cleaners.clean_ctxm_dataset(ctxm_cleaning_pipeline)
 
-    # Clean data
-    ctxm_cleaning_pipeline = mutcleaner.cleaners.create_ctxm_cleaner(dataset_filepath)
-    ctxm_cleaning_pipeline, ctxm_dataset = mutcleaner.cleaners.clean_ctxm_dataset(ctxm_cleaning_pipeline)
+# Save data
+ctxm_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1073/pnas.2313513121",
+    "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
+    "measured_property": "Organismal Fitness",
+    "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Ampicillin selection and deep sequencing"
+})
+ctxm_dataset.save("cleaned_dataset/cleaned_CTXM_Epistasis_Dataset")
+ctxm_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # Save data
-    ctxm_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1073/pnas.2313513121",
-        "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Ampicillin selection and deep sequencing"
-    })
-    ctxm_dataset.save("cleaned_dataset/cleaned_CTXM_Epistasis_Dataset")
-    ctxm_cleaning_pipeline.save_artifacts(artifact_path)
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### CTXM Cefotaxime Epistasis Dataset
@@ -1060,53 +919,44 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+mutcleaner.download_ctxm_source_file("raw_dataset/CTXM_Epistasis_Dataset", overwrite=True, sub_dataset="CTXM_Cefotaxime_Epistasis_Dataset")
 
-def main():
-    # Prepare data
-    mutcleaner.download_ctxm_source_file("raw_dataset/CTXM_Epistasis_Dataset", overwrite=True, sub_dataset="CTXM_Cefotaxime_Epistasis_Dataset")
+# Set cleaning configs
+ctxm_cleaning_config = mutcleaner.cleaners.CTXMCleanerConfig()
+ctxm_cleaning_config.wt_name = "CTXM_cefotaxime"
 
-    # Set cleaning configs
-    ctxm_cleaning_config = mutcleaner.cleaners.CTXMCleanerConfig()
-    ctxm_cleaning_config.wt_name = "CTXM_cefotaxime"
+# File settings
+dataset_filepath = Path("raw_dataset/CTXM_Epistasis_Dataset/Doubles_C2_processed.txt")
+artifact_path = Path("logs/CTXM_Cefotaxime_Epistasis_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/CTXM_Cefotaxime_Epistasis_Dataset")
 
-    # File settings
-    dataset_filepath = Path("raw_dataset/CTXM_Epistasis_Dataset/Doubles_C2_processed.txt")
-    artifact_path = Path("logs/CTXM_Cefotaxime_Epistasis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/CTXM_Cefotaxime_Epistasis_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+ctxm_cleaning_pipeline = mutcleaner.cleaners.create_ctxm_cleaner(dataset_filepath, ctxm_cleaning_config)
+ctxm_cleaning_pipeline, ctxm_dataset = mutcleaner.cleaners.clean_ctxm_dataset(ctxm_cleaning_pipeline)
 
-    # Clean data
-    ctxm_cleaning_pipeline = mutcleaner.cleaners.create_ctxm_cleaner(dataset_filepath, ctxm_cleaning_config)
-    ctxm_cleaning_pipeline, ctxm_dataset = mutcleaner.cleaners.clean_ctxm_dataset(ctxm_cleaning_pipeline)
+# Save data
+ctxm_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1073/pnas.2313513121",
+    "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
+    "measured_property": "Organismal Fitness",
+    "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Cefotaxime selection and deep sequencing"
+})
+ctxm_dataset.save("cleaned_dataset/cleaned_CTXM_Epistasis_Dataset")
+ctxm_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # Save data
-    ctxm_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1073/pnas.2313513121",
-        "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Cefotaxime selection and deep sequencing"
-    })
-    ctxm_dataset.save("cleaned_dataset/cleaned_CTXM_Epistasis_Dataset")
-    ctxm_cleaning_pipeline.save_artifacts(artifact_path)
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1122,12 +972,10 @@ The following example shows the complete workflow for downloading,
 cleaning, saving the cleaned RBD-ACE2 dataset, and exporting the
 cleaning artifacts:
 ```python
-import multiprocessing
 import pickle
 from pathlib import Path
 
 import mutcleaner
-
 
 SOURCE_DOI_BY_FILENAME = {
     "SARS-CoV-2-RBD_DMS_variants_bc_binding.csv": "10.1126/science.abo7896",
@@ -1137,50 +985,43 @@ SOURCE_DOI_BY_FILENAME = {
     "SARS-CoV-2-RBD_DMS_Omicron-EG5-FLip-BA286_bc_binding.csv": "10.1093/ve/veae067"
 }
 
+# Prepare data
+mutcleaner.download_rbd_ace2_source_file("raw_dataset/RBD_ACE2_Dataset", overwrite=True)
 
-def main():
-    # Prepare data
-    mutcleaner.download_rbd_ace2_source_file("raw_dataset/RBD_ACE2_Dataset", overwrite=True)
+# File settings
+raw_data_dir = Path("raw_dataset/RBD_ACE2_Dataset")
+dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
 
-    # File settings
-    raw_data_dir = Path("raw_dataset/RBD_ACE2_Dataset")
-    dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
+for dataset_file_path in dataset_file_paths:
+    dataset_name = dataset_file_path.stem
+    source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
 
-    for dataset_file_path in dataset_file_paths:
-        dataset_name = dataset_file_path.stem
-        source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
+    artifact_csv_dir = Path("logs/RBD_ACE2_Dataset") / dataset_name
+    artifact_path = artifact_csv_dir / "artifacts.pkl"
+    cleaned_dataset_dir = Path("cleaned_dataset/cleaned_RBD_ACE2_Dataset") / dataset_name
+    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-        artifact_csv_dir = Path("logs/RBD_ACE2_Dataset") / dataset_name
-        artifact_path = artifact_csv_dir / "artifacts.pkl"
-        cleaned_dataset_dir = Path("cleaned_dataset/cleaned_RBD_ACE2_Dataset") / dataset_name
-        artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+    rbd_ace2_cleaning_pipeline = mutcleaner.cleaners.create_rbd_ace2_cleaner(dataset_file_path, config=None)
+    rbd_ace2_cleaning_pipeline, rbd_ace2_dataset = mutcleaner.cleaners.clean_rbd_ace2_dataset(rbd_ace2_cleaning_pipeline)
 
-        rbd_ace2_cleaning_pipeline = mutcleaner.cleaners.create_rbd_ace2_cleaner(dataset_file_path, config=None)
-        rbd_ace2_cleaning_pipeline, rbd_ace2_dataset = mutcleaner.cleaners.clean_rbd_ace2_dataset(rbd_ace2_cleaning_pipeline)
+    rbd_ace2_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": source_doi,
+        "source_url": f"https://doi.org/{source_doi}",
+        "measured_property": "Binding",
+        "measurement_type": "Δlog10Ka",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "Yeast display ACE2 titration (FACS)"
+    })
+    rbd_ace2_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
+    rbd_ace2_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-        rbd_ace2_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": source_doi,
-            "source_url": f"https://doi.org/{source_doi}",
-            "measured_property": "Binding",
-            "measurement_type": "Δlog10Ka",
-            "label_unit": "dimensionless",
-            "label_direction": "higher_is_more",
-            "assay": "Yeast display ACE2 titration (FACS)"
-        })
-        rbd_ace2_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
-        rbd_ace2_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+    with artifact_path.open("rb") as file:
+        artifacts = pickle.load(file)
 
-        with artifact_path.open("rb") as file:
-            artifacts = pickle.load(file)
-
-        for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+    for artifact_name, artifact_df in artifacts.items():
+        artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
 ```
 
 You can also download a specific sub-dataset directly (see
@@ -1218,12 +1059,10 @@ The following example shows the complete workflow for downloading,
 cleaning, saving the cleaned RBD-antibody dataset, and exporting the
 cleaning artifacts:
 ```python
-import multiprocessing
 import pickle
 from pathlib import Path
 
 import mutcleaner
-
 
 SOURCE_DOI_BY_FILENAME = {
     "SARS-CoV-2-RBD_MAP_Moderna.csv": "10.1126/scitranslmed.abi9915",
@@ -1231,53 +1070,46 @@ SOURCE_DOI_BY_FILENAME = {
     "SARS-CoV-2-RBD_MAP_Vir_mAbs.csv": "10.1038/s41586-021-03807-6"
 }
 
+# Prepare data
+mutcleaner.download_rbd_antibody_source_file("raw_dataset/RBD_Antibody_Dataset", overwrite=True, sub_dataset=None)
 
-def main():
-    # Prepare data
-    mutcleaner.download_rbd_antibody_source_file("raw_dataset/RBD_Antibody_Dataset", overwrite=True, sub_dataset=None)
+# File settings
+raw_data_dir = Path("raw_dataset/RBD_Antibody_Dataset")
+dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
 
-    # File settings
-    raw_data_dir = Path("raw_dataset/RBD_Antibody_Dataset")
-    dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
+for dataset_file_path in dataset_file_paths:
+    dataset_name = dataset_file_path.stem
+    artifact_csv_dir = Path("logs/RBD_Antibody_Dataset") / dataset_name
+    artifact_path = artifact_csv_dir / "artifacts.pkl"
+    cleaned_dataset_dir = Path("cleaned_dataset/cleaned_RBD_Antibody_Dataset") / dataset_name
 
-    for dataset_file_path in dataset_file_paths:
-        dataset_name = dataset_file_path.stem
-        artifact_csv_dir = Path("logs/RBD_Antibody_Dataset") / dataset_name
-        artifact_path = artifact_csv_dir / "artifacts.pkl"
-        cleaned_dataset_dir = Path("cleaned_dataset/cleaned_RBD_Antibody_Dataset") / dataset_name
+    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-        artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+    # Clean data
+    rbd_antibody_cleaning_pipeline = mutcleaner.cleaners.create_rbd_antibody_cleaner(dataset_file_path, config=None)
+    rbd_antibody_cleaning_pipeline, rbd_antibody_dataset = mutcleaner.cleaners.clean_rbd_antibody_dataset(rbd_antibody_cleaning_pipeline)
 
-        # Clean data
-        rbd_antibody_cleaning_pipeline = mutcleaner.cleaners.create_rbd_antibody_cleaner(dataset_file_path, config=None)
-        rbd_antibody_cleaning_pipeline, rbd_antibody_dataset = mutcleaner.cleaners.clean_rbd_antibody_dataset(rbd_antibody_cleaning_pipeline)
+    # Save data
+    source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
+    rbd_antibody_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": source_doi,
+        "source_url": f"https://doi.org/{source_doi}",
+        "measured_property": "Binding",
+        "measurement_type": "Antibody-binding escape fraction (WT minus variant)",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": "Yeast display of RBD variants with antibody-binding FACS and deep sequencing"
+    })
+    rbd_antibody_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
+    rbd_antibody_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-        # Save data
-        source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
-        rbd_antibody_dataset.metadata.update({
-            "mutcleaner_version": mutcleaner.__version__,
-            "source_doi": source_doi,
-            "source_url": f"https://doi.org/{source_doi}",
-            "measured_property": "Binding",
-            "measurement_type": "Antibody-binding escape fraction (WT minus variant)",
-            "label_unit": "dimensionless",
-            "label_direction": "higher_is_more",
-            "assay": "Yeast display of RBD variants with antibody-binding FACS and deep sequencing"
-        })
-        rbd_antibody_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
-        rbd_antibody_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+    # Read artifacts from the pickle file
+    with artifact_path.open("rb") as file:
+        artifacts = pickle.load(file)
 
-        # Read artifacts from the pickle file
-        with artifact_path.open("rb") as file:
-            artifacts = pickle.load(file)
-
-        for artifact_name, artifact_df in artifacts.items():
-            artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+    for artifact_name, artifact_df in artifacts.items():
+        artifact_df.to_csv(artifact_csv_dir / f"{artifact_name}.csv", index=False)
 ```
 
 You can download the source file directly by running (see {py:func}`mutcleaner.utils.download_rbd_antibody_source_file` for details):
@@ -1318,50 +1150,42 @@ See {py:class}`mutcleaner.cleaners.RBDAntibodyCleanerConfig` for details.
 Place `flighted_fitnesses.csv` (from `Data/TEV_Landscape/` in `Data.zip` on [Zenodo](https://doi.org/10.5281/zenodo.10779337), published with [Sundar et al.](https://doi.org/10.1016/j.cels.2026.101739)) in `raw_dataset/TEV_Protease_Dataset/`, and run the example from the directory containing `raw_dataset/`. The cleaner uses the configured 233-aa experimental TEV protease reference sequence (`TEV_wt_sequence`; N-terminal `GESL` replaced by `M`, C-terminal `ELVYSQ` truncated, and `S219V` background), infers zero-based amino acid substitutions across the four mutated S1-pocket positions (`T146`, `D148`, `H167`, `S170`; zero-based indices `142`, `144`, `163`, `166`), and subtracts the measured wild-type `Fitness Mean` (`WT = 0`) before exporting the variants.
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/TEV_Protease_Dataset/flighted_fitnesses.csv")
+artifact_dir = Path("logs/TEV_Protease_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/TEV_Protease_Dataset/flighted_fitnesses.csv")
-    artifact_dir = Path("logs/TEV_Protease_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+tev_cleaning_pipeline = mutcleaner.cleaners.create_tev_protease_cleaner(dataset_filepath, config=None)
+tev_cleaning_pipeline, tev_dataset = mutcleaner.cleaners.clean_tev_protease_dataset(tev_cleaning_pipeline)
 
-    # Clean data
-    tev_cleaning_pipeline = mutcleaner.cleaners.create_tev_protease_cleaner(dataset_filepath, config=None)
-    tev_cleaning_pipeline, tev_dataset = mutcleaner.cleaners.clean_tev_protease_dataset(tev_cleaning_pipeline)
+# Save data
+tev_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1016/j.cels.2026.101739",
+    "source_url": "https://doi.org/10.1016/j.cels.2026.101739",
+    "source_data_url": "https://doi.org/10.5281/zenodo.10779337",
+    "source_table": "flighted_fitnesses.csv",
+    "source_column": "Fitness Mean",
+    "reference_scope": "Engineered 233-aa TEV NIa protease catalytic domain (N-terminal GESL replaced by M, C-terminal ELVYSQ truncated, S219V background)",
+    "reference_accession": "UniProt P04517 (residues 2042-2273 with N-terminal M and S219V)",
+    "source_residue_positions": [146, 148, 167, 170],
+    "measured_property": "Activity",
+    "measurement_type": "FLIGHTED-DHARMA inferred fitness mean minus the measured wild-type value (WT = 0)",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "DHARMA base-editing molecular recording assay of TEV protease cleavage activity on the wild-type substrate"
+})
+tev_dataset.save("cleaned_dataset/cleaned_TEV_Protease_Dataset", save_type="mutcleaner")
+tev_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    # Save data
-    tev_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1016/j.cels.2026.101739",
-        "source_url": "https://doi.org/10.1016/j.cels.2026.101739",
-        "source_data_url": "https://doi.org/10.5281/zenodo.10779337",
-        "source_table": "flighted_fitnesses.csv",
-        "source_column": "Fitness Mean",
-        "reference_scope": "Engineered 233-aa TEV NIa protease catalytic domain (N-terminal GESL replaced by M, C-terminal ELVYSQ truncated, S219V background)",
-        "reference_accession": "UniProt P04517 (residues 2042-2273 with N-terminal M and S219V)",
-        "source_residue_positions": [146, 148, 167, 170],
-        "measured_property": "Activity",
-        "measurement_type": "FLIGHTED-DHARMA inferred fitness mean minus the measured wild-type value (WT = 0)",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "DHARMA base-editing molecular recording assay of TEV protease cleavage activity on the wild-type substrate"
-    })
-    tev_dataset.save("cleaned_dataset/cleaned_TEV_Protease_Dataset", save_type="mutcleaner")
-    tev_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in tev_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in tev_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1382,40 +1206,30 @@ from mutcleaner.cleaners import (
     clean_chitosanase_dtm_dataset,
 )
 
+# Prepare data
+raw_data_dir = Path("raw_dataset/Chitosanase_dTm_Dataset")
+download_chitosanase_dtm_source_file(raw_data_dir, overwrite=True)
 
-def main():
-    # Prepare data
-    raw_data_dir = Path("raw_dataset/Chitosanase_dTm_Dataset")
-    download_chitosanase_dtm_source_file(raw_data_dir, overwrite=True)
+# File settings
+artifact_path = Path(f"logs/Chitosanase_dTm_Dataset/artifacts.pkl")
+artifact_csv_dir = Path(f"logs/Chitosanase_dTm_Dataset")
 
-    # File settings
-    artifact_path = Path(f"logs/Chitosanase_dTm_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path(f"logs/Chitosanase_dTm_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+chitosanase_cleaning_pipeline = create_chitosanase_dtm_cleaner("raw_dataset/Chitosanase_dTm_Dataset/Chitosanase_dTm_Dataset.csv")
+chitosanase_cleaning_pipeline, chitosanase_dataset = clean_chitosanase_dtm_dataset(chitosanase_cleaning_pipeline)
 
-    # Clean data
-    chitosanase_cleaning_pipeline = create_chitosanase_dtm_cleaner("raw_dataset/Chitosanase_dTm_Dataset/Chitosanase_dTm_Dataset.csv")
-    chitosanase_cleaning_pipeline, chitosanase_dataset = clean_chitosanase_dtm_dataset(chitosanase_cleaning_pipeline)
+# Save data
+chitosanase_dataset.save(f"cleaned_dataset/cleaned_Chitosanase_dTm_Dataset")
+chitosanase_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # Save data
-    chitosanase_dataset.save(f"cleaned_dataset/cleaned_Chitosanase_dTm_Dataset")
-    chitosanase_cleaning_pipeline.save_artifacts(artifact_path)
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
-
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1442,45 +1256,36 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+mutcleaner.download_mgnify_ddg_source_file("raw_dataset/MGnify_ddG_Dataset", overwrite=True)
 
-def main():
-    # Prepare data
-    mutcleaner.download_mgnify_ddg_source_file("raw_dataset/MGnify_ddG_Dataset", overwrite=True)
+artifact_path = Path("logs/MGnify_ddG_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/MGnify_ddG_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_path = Path("logs/MGnify_ddG_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/MGnify_ddG_Dataset")
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+mgnify_cleaning_pipeline = mutcleaner.cleaners.create_mgnify_ddg_cleaner(Path("raw_dataset/MGnify_ddG_Dataset/MGnify_ddG_Dataset.csv"), config=None)
+mgnify_cleaning_pipeline, mgnify_dataset = mutcleaner.cleaners.clean_mgnify_ddg_dataset(mgnify_cleaning_pipeline)
 
-    # Clean data
-    mgnify_cleaning_pipeline = mutcleaner.cleaners.create_mgnify_ddg_cleaner(Path("raw_dataset/MGnify_ddG_Dataset/MGnify_ddG_Dataset.csv"), config=None)
-    mgnify_cleaning_pipeline, mgnify_dataset = mutcleaner.cleaners.clean_mgnify_ddg_dataset(mgnify_cleaning_pipeline)
+# Save data
+mgnify_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.64898/2026.05.19.726285",
+    "source_url": "https://www.biorxiv.org/content/10.64898/2026.05.19.726285v1",
+    "measured_property": "Stability",
+    "measurement_type": "ΔΔG",
+    "label_unit": "kcal/mol",
+    "label_direction": "higher_is_more",
+    "assay": "cDNA display proteolysis"
+})
+mgnify_dataset.save("cleaned_dataset/cleaned_MGnify_ddG_Dataset", save_type="mutcleaner")
+mgnify_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    mgnify_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.64898/2026.05.19.726285",
-        "source_url": "https://www.biorxiv.org/content/10.64898/2026.05.19.726285v1",
-        "measured_property": "Stability",
-        "measurement_type": "ΔΔG",
-        "label_unit": "kcal/mol",
-        "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis"
-    })
-    mgnify_dataset.save("cleaned_dataset/cleaned_MGnify_ddG_Dataset", save_type="mutcleaner")
-    mgnify_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1498,51 +1303,41 @@ from pathlib import Path
 
 import mutcleaner
 
+# download the Codon cDNA Proteolysis dataset
+mutcleaner.download_codon_cdna_proteolysis_source_file("raw_dataset/Codon_cDNA_Proteolysis_Dataset", overwrite=True)
 
-def main():
-    # download the Codon cDNA Proteolysis dataset
-    mutcleaner.download_codon_cdna_proteolysis_source_file("raw_dataset/Codon_cDNA_Proteolysis_Dataset", overwrite=True)
+# File settings
+dataset_filepath = Path("raw_dataset/Codon_cDNA_Proteolysis_Dataset/Codon_cDNA_Proteolysis_Dataset.csv")
+artifact_path = Path("logs/Codon_cDNA_Proteolysis_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Codon_cDNA_Proteolysis_Dataset")
 
-    # File settings
-    dataset_filepath = Path("raw_dataset/Codon_cDNA_Proteolysis_Dataset/Codon_cDNA_Proteolysis_Dataset.csv")
-    artifact_path = Path("logs/Codon_cDNA_Proteolysis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Codon_cDNA_Proteolysis_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+codon_cdna_cleaning_pipeline = mutcleaner.cleaners.create_codon_cdna_proteolysis_cleaner(dataset_filepath, sequence_source="raw_dataset/Codon_cDNA_Proteolysis_Dataset/wt.fasta")
+codon_cdna_cleaning_pipeline, codon_cdna_dataset = mutcleaner.cleaners.clean_codon_cdna_proteolysis_dataset(codon_cdna_cleaning_pipeline)
 
-    # Clean data
-    codon_cdna_cleaning_pipeline = mutcleaner.cleaners.create_codon_cdna_proteolysis_cleaner(dataset_filepath, sequence_source="raw_dataset/Codon_cDNA_Proteolysis_Dataset/wt.fasta")
-    codon_cdna_cleaning_pipeline, codon_cdna_dataset = mutcleaner.cleaners.clean_codon_cdna_proteolysis_dataset(codon_cdna_cleaning_pipeline)
+# Save data
+# The provider of the preprocessed data identifies fitness as the original ddG_ML column.
+codon_cdna_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s41586-023-06328-6",
+    "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
+    "measured_property": "Stability",
+    "measurement_type": "ΔΔG",
+    "label_unit": "kcal/mol",
+    "label_direction": "higher_is_more",
+    "assay": "cDNA display proteolysis"
+})
+codon_cdna_dataset.save("cleaned_dataset/cleaned_Codon_cDNA_Proteolysis_Dataset")
+codon_cdna_cleaning_pipeline.save_artifacts(artifact_path)
 
-    # Save data
-    # The provider of the preprocessed data identifies fitness as the original ddG_ML column.
-    codon_cdna_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1038/s41586-023-06328-6",
-        "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
-        "measured_property": "Stability",
-        "measurement_type": "ΔΔG",
-        "label_unit": "kcal/mol",
-        "label_direction": "higher_is_more",
-        "assay": "cDNA display proteolysis"
-    })
-    codon_cdna_dataset.save("cleaned_dataset/cleaned_Codon_cDNA_Proteolysis_Dataset")
-    codon_cdna_cleaning_pipeline.save_artifacts(artifact_path)
+# open the pickle file
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
-
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1556,50 +1351,42 @@ See {py:class}`mutcleaner.cleaners.CodoncDNAProteolysisCleanerConfig` for detail
 Place `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860), in `raw_dataset/DHFR_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner keeps the original `m` label for each non-stop variant and omits the exact wild-type row. Each exported sequence is the full-length 477-nt chromosomal `folA` coding sequence (`NC_000913.3:49823-50299`, translates to UniProt `P0ABQ4` / RefSeq `NP_414590.1`) with the 9-nucleotide saturation window placed at nucleotides 76–84 (zero-based codon indices 25–27, corresponding to DHFR residues 26–28).
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/DHFR_Dataset/fitness_data_wt.csv")
+artifact_dir = Path("logs/Codon_DHFR_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/DHFR_Dataset/fitness_data_wt.csv")
-    artifact_dir = Path("logs/Codon_DHFR_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+codon_dhfr_cleaning_pipeline = mutcleaner.cleaners.create_codon_dhfr_cleaner(dataset_filepath, config=None)
+codon_dhfr_cleaning_pipeline, codon_dhfr_dataset = mutcleaner.cleaners.clean_codon_dhfr_dataset(codon_dhfr_cleaning_pipeline)
 
-    # Clean data
-    codon_dhfr_cleaning_pipeline = mutcleaner.cleaners.create_codon_dhfr_cleaner(dataset_filepath, config=None)
-    codon_dhfr_cleaning_pipeline, codon_dhfr_dataset = mutcleaner.cleaners.clean_codon_dhfr_dataset(codon_dhfr_cleaning_pipeline)
+# Save data
+codon_dhfr_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1126/science.adh3860",
+    "source_url": "https://doi.org/10.1126/science.adh3860",
+    "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
+    "source_table": "fitness_data_wt.csv",
+    "source_column": "m",
+    "reference_scope": "Full 477-nt chromosomal folA coding sequence",
+    "reference_accession": "NC_000913.3:49823-50299 (translates to UniProt P0ABQ4 / RefSeq NP_414590.1)",
+    "source_residue_range": [26, 28],
+    "measured_property": "Organismal Fitness",
+    "measurement_type": "Relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression",
+    "label_unit": "per generation",
+    "label_direction": "higher_is_more",
+    "assay": "Pooled competitive growth selection under trimethoprim (0.4 µg/mL)"
+})
+codon_dhfr_dataset.save("cleaned_dataset/cleaned_Codon_DHFR_Dataset", save_type="mutcleaner")
+codon_dhfr_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    # Save data
-    codon_dhfr_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1126/science.adh3860",
-        "source_url": "https://doi.org/10.1126/science.adh3860",
-        "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
-        "source_table": "fitness_data_wt.csv",
-        "source_column": "m",
-        "reference_scope": "Full 477-nt chromosomal folA coding sequence",
-        "reference_accession": "NC_000913.3:49823-50299 (translates to UniProt P0ABQ4 / RefSeq NP_414590.1)",
-        "source_residue_range": [26, 28],
-        "measured_property": "Organismal Fitness",
-        "measurement_type": "Relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression",
-        "label_unit": "per generation",
-        "label_direction": "higher_is_more",
-        "assay": "Pooled competitive growth selection under trimethoprim (0.4 µg/mL)"
-    })
-    codon_dhfr_dataset.save("cleaned_dataset/cleaned_Codon_DHFR_Dataset", save_type="mutcleaner")
-    codon_dhfr_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in codon_dhfr_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in codon_dhfr_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1624,40 +1411,32 @@ Place `mavedb_metadata.csv` in `raw_dataset/Codon_DMS_Substitutions_Dataset/` an
 The five parent experiment fields are saved as top-level keys in each score set's `metadata.json`, alongside its existing metadata. The original text and paragraph breaks are preserved.
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# Prepare dataset
+source_dir = Path("raw_dataset/Codon_DMS_Substitutions_Dataset")
+mutcleaner.download_codon_dms_substitutions_source_file(str(source_dir), overwrite=True)
 
-def main():
-    # Prepare dataset
-    source_dir = Path("raw_dataset/Codon_DMS_Substitutions_Dataset")
-    mutcleaner.download_codon_dms_substitutions_source_file(str(source_dir), overwrite=True)
+# File settings
+dataset_filepath = source_dir / "Codon_DMS_Substitutions_Dataset.zip"
+metadata_filepath = source_dir / "mavedb_metadata.csv"
+artifact_dir = Path("logs/Codon_DMS_Substitutions_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-    # File settings
-    dataset_filepath = source_dir / "Codon_DMS_Substitutions_Dataset.zip"
-    metadata_filepath = source_dir / "mavedb_metadata.csv"
-    artifact_dir = Path("logs/Codon_DMS_Substitutions_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+# Match the MaveDB experiment metadata to each score set by its directory name.
+pipeline = mutcleaner.cleaners.create_codon_dms_substitutions_cleaner(dataset_filepath, config={"metadata_path": metadata_filepath})
+pipeline, dataset = mutcleaner.cleaners.clean_codon_dms_substitutions_dataset(pipeline)
 
-    # Clean data
-    # Match the MaveDB experiment metadata to each score set by its directory name.
-    pipeline = mutcleaner.cleaners.create_codon_dms_substitutions_cleaner(dataset_filepath, config={"metadata_path": metadata_filepath})
-    pipeline, dataset = mutcleaner.cleaners.clean_codon_dms_substitutions_dataset(pipeline)
+# Save data
+dataset.save("cleaned_dataset/cleaned_Codon_DMS_Substitutions_Dataset")
 
-    # Save data
-    dataset.save("cleaned_dataset/cleaned_Codon_DMS_Substitutions_Dataset")
-
-    # Export cleaning artifacts
-    pipeline.save_artifacts(artifact_dir / "artifacts.pkl")
-    for artifact_name, artifact_df in pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export cleaning artifacts
+pipeline.save_artifacts(artifact_dir / "artifacts.pkl")
+for artifact_name, artifact_df in pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1678,48 +1457,39 @@ from pathlib import Path
 
 import mutcleaner
 
+# Prepare data
+mutcleaner.download_codon_human_myoglobin_source_file("raw_dataset/Codon_Human_Myoglobin_Epistasis_Dataset", overwrite=True)
+# File settings
+dataset_filepath = Path("raw_dataset/Codon_Human_Myoglobin_Epistasis_Dataset/Codon_Human_Myoglobin_Epistasis_Dataset.csv")
+artifact_path = Path("logs/Codon_Human_Myoglobin_Epistasis_Dataset/artifacts.pkl")
+artifact_csv_dir = Path("logs/Codon_Human_Myoglobin_Epistasis_Dataset")
 
-def main():
-    # Prepare data
-    mutcleaner.download_codon_human_myoglobin_source_file("raw_dataset/Codon_Human_Myoglobin_Epistasis_Dataset", overwrite=True)
-    # File settings
-    dataset_filepath = Path("raw_dataset/Codon_Human_Myoglobin_Epistasis_Dataset/Codon_Human_Myoglobin_Epistasis_Dataset.csv")
-    artifact_path = Path("logs/Codon_Human_Myoglobin_Epistasis_Dataset/artifacts.pkl")
-    artifact_csv_dir = Path("logs/Codon_Human_Myoglobin_Epistasis_Dataset")
+artifact_csv_dir.mkdir(parents=True, exist_ok=True)
 
-    artifact_csv_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+pipeline = mutcleaner.cleaners.create_codon_human_myoglobin_cleaner(dataset_filepath, config=None)
+pipeline, dataset = mutcleaner.cleaners.clean_codon_human_myoglobin_dataset(pipeline)
 
-    # Clean data
-    pipeline = mutcleaner.cleaners.create_codon_human_myoglobin_cleaner(dataset_filepath, config=None)
-    pipeline, dataset = mutcleaner.cleaners.clean_codon_human_myoglobin_dataset(pipeline)
+# Save data
+dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1002/pro.70112",
+    "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
+    "measured_property": "Expression",
+    "measurement_type": "Expression fitness score",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing"
+})
+dataset.save("cleaned_dataset/cleaned_Codon_Human_Myoglobin_Epistasis_Dataset", save_type="mutcleaner")
+pipeline.save_artifacts(artifact_path, format="pickle")
 
-    # Save data
-    dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1002/pro.70112",
-        "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
-        "measured_property": "Expression",
-        "measurement_type": "Expression fitness score",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Yeast surface display, fluorescence-activated cell sorting (FACS) and deep sequencing"
-    })
-    dataset.save("cleaned_dataset/cleaned_Codon_Human_Myoglobin_Epistasis_Dataset", save_type="mutcleaner")
-    pipeline.save_artifacts(artifact_path, format="pickle")
+# open the pickle file and read the object
+with open(artifact_path, "rb") as file:
+    artifacts = pickle.load(file)
 
-    # open the pickle file and read the object
-    with open(artifact_path, "rb") as file:
-        artifacts = pickle.load(file)
-
-    for artifact_name, artifact_df in artifacts.items():
-        artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    import multiprocessing
-
-    multiprocessing.freeze_support()
-    main()
+for artifact_name, artifact_df in artifacts.items():
+    artifact_df.to_csv(f"{artifact_csv_dir}/{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
@@ -1733,49 +1503,41 @@ The Hydro cleaner uses the `Protein`, `aa_seq` and `fitness_raw` columns in `GSE
 For proteins with a measured native wild type, each variant label is its fitness minus the wild-type fitness. Proteins without a native wild-type measurement retain their original `fitness_raw` values. Each protein's `metadata.json` records its label definition in `measurement_type`.
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/Hydro_Dataset/GSE266299_sparse_DTS_core_mutagenesis_scores.csv")
+artifact_dir = Path("logs/Hydro_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/Hydro_Dataset/GSE266299_sparse_DTS_core_mutagenesis_scores.csv")
-    artifact_dir = Path("logs/Hydro_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+hydro_cleaning_pipeline = mutcleaner.cleaners.create_hydro_cleaner(dataset_filepath, config=None)
+hydro_cleaning_pipeline, hydro_dataset = mutcleaner.cleaners.clean_hydro_dataset(hydro_cleaning_pipeline)
 
-    # Clean data
-    hydro_cleaning_pipeline = mutcleaner.cleaners.create_hydro_cleaner(dataset_filepath, config=None)
-    hydro_cleaning_pipeline, hydro_dataset = mutcleaner.cleaners.clean_hydro_dataset(hydro_cleaning_pipeline)
+# Save data
+hydro_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1126/science.adq3948",
+    "source_url": "https://www.science.org/doi/10.1126/science.adq3948",
+    "measured_property": "Stability",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Yeast abundance protein-fragment complementation assay (AbundancePCA)"
+})
+inferred = hydro_cleaning_pipeline.get_step_result("infer_mutations_from_sequences")
+proteins_with_wt = set(inferred.loc[inferred["inferred_mutations"] == "WT", "name"])
+for protein, sequence in hydro_dataset.reference_sequences.items():
+    measurement_type = "AbundancePCA fitness difference (variant minus native wild type)" if protein in proteins_with_wt else "AbundancePCA fitness (unscaled DiMSum score)"
+    sequence.metadata["dataset_metadata"] = {"measurement_type": measurement_type}
 
-    # Save data
-    hydro_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1126/science.adq3948",
-        "source_url": "https://www.science.org/doi/10.1126/science.adq3948",
-        "measured_property": "Stability",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Yeast abundance protein-fragment complementation assay (AbundancePCA)"
-    })
-    inferred = hydro_cleaning_pipeline.get_step_result("infer_mutations_from_sequences")
-    proteins_with_wt = set(inferred.loc[inferred["inferred_mutations"] == "WT", "name"])
-    for protein, sequence in hydro_dataset.reference_sequences.items():
-        measurement_type = "AbundancePCA fitness difference (variant minus native wild type)" if protein in proteins_with_wt else "AbundancePCA fitness (unscaled DiMSum score)"
-        sequence.metadata["dataset_metadata"] = {"measurement_type": measurement_type}
+hydro_dataset.save("cleaned_dataset/cleaned_Hydro_Dataset", save_type="mutcleaner")
+hydro_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    hydro_dataset.save("cleaned_dataset/cleaned_Hydro_Dataset", save_type="mutcleaner")
-    hydro_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in hydro_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in hydro_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ## CRX Dataset
@@ -1785,44 +1547,36 @@ if __name__ == "__main__":
 Place `Supplemental_Table_S3.xlsx` from [Shepherdson et al.](https://doi.org/10.1101/gr.279415.124) in `raw_dataset/CRX_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner reads the second row (`header=1`) as column headers, uses the canonical 299-residue human CRX wild-type sequence (UniProt `O43186`), retains `normalized_activity_score_mean` (wild type = 1) as the label, and exports zero-based mutation coordinates.
 
 ```python
-import multiprocessing
 from pathlib import Path
 
 import mutcleaner
 
+# File settings
+dataset_filepath = Path("raw_dataset/CRX_Dataset/Supplemental_Table_S3.xlsx")
+artifact_dir = Path("logs/CRX_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
 
-def main():
-    # File settings
-    dataset_filepath = Path("raw_dataset/CRX_Dataset/Supplemental_Table_S3.xlsx")
-    artifact_dir = Path("logs/CRX_Dataset")
-    artifact_dir.mkdir(parents=True, exist_ok=True)
+# Clean data
+crx_cleaning_pipeline = mutcleaner.cleaners.create_crx_cleaner(dataset_filepath, config=None)
+crx_cleaning_pipeline, crx_dataset = mutcleaner.cleaners.clean_crx_dataset(crx_cleaning_pipeline)
 
-    # Clean data
-    crx_cleaning_pipeline = mutcleaner.cleaners.create_crx_cleaner(dataset_filepath, config=None)
-    crx_cleaning_pipeline, crx_dataset = mutcleaner.cleaners.clean_crx_dataset(crx_cleaning_pipeline)
+# Save data
+crx_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1101/gr.279415.124",
+    "source_url": "https://doi.org/10.1101/gr.279415.124",
+    "measured_property": "Activity",
+    "measurement_type": "Mean activity score normalized to wild type",
+    "label_unit": "dimensionless",
+    "label_direction": "higher_is_more",
+    "assay": "Fluorescent transcriptional reporter assay with FACS and barcode sequencing"
+})
+crx_dataset.save("cleaned_dataset/cleaned_CRX_Dataset", save_type="mutcleaner")
+crx_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
 
-    # Save data
-    crx_dataset.metadata.update({
-        "mutcleaner_version": mutcleaner.__version__,
-        "source_doi": "10.1101/gr.279415.124",
-        "source_url": "https://doi.org/10.1101/gr.279415.124",
-        "measured_property": "Activity",
-        "measurement_type": "Mean activity score normalized to wild type",
-        "label_unit": "dimensionless",
-        "label_direction": "higher_is_more",
-        "assay": "Fluorescent transcriptional reporter assay with FACS and barcode sequencing"
-    })
-    crx_dataset.save("cleaned_dataset/cleaned_CRX_Dataset", save_type="mutcleaner")
-    crx_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
-
-    # Export artifacts as CSV
-    for artifact_name, artifact_df in crx_cleaning_pipeline.artifacts.items():
-        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
-
-
-if __name__ == "__main__":
-    multiprocessing.freeze_support()
-    main()
+# Export artifacts as CSV
+for artifact_name, artifact_df in crx_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
 ```
 
 ### Advanced Settings
