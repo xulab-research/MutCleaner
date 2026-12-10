@@ -107,7 +107,7 @@ def test_src_mochi_cleaner_coordinates_metadata_and_artifacts(tmp_path, construc
     assert list(dataset.mutation_set_labels.values()) == pytest.approx([0.85, -0.42])
     assert dataset.metadata["measured_property"] == expected_property
     assert dataset.metadata["label_direction"] == "lower_is_more"
-    assert dataset.metadata["source_table"] == f"GSE247740_{construct}_weights_{trait}.txt.gz"
+    assert dataset.metadata["source_data_url"] == f"https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/GSE247740_{construct}_weights_{trait}.txt.gz"
     assert all(isinstance(artifact, pd.DataFrame) for artifact in pipeline.artifacts.values())
 
 
@@ -125,4 +125,5 @@ def test_src_cleaners_reject_invalid_inputs_and_mismatches(tmp_path):
     pd.DataFrame({"id": ["E1A"], "mean_kcal/mol": [0.5], "trait_name": ["Unknown"]}).to_csv(bad_trait_path, sep="\t", index=False)
     with pytest.raises(ValueError, match="MoCHI trait"):
         clean_src_mochi_dataset(create_src_mochi_cleaner(bad_trait_path, config=SrcMoCHICleanerConfig(construct="FL")))
-    assert SrcFitnessCleanerConfig().source_label_column == "FL_kinase_fitness_scaled"
+    assert SrcFitnessCleanerConfig().construct == "FL"
+    assert SrcFitnessCleanerConfig().fitness_readout == "kinase"
