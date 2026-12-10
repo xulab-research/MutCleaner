@@ -1,5 +1,6 @@
 import json
 import tempfile
+from itertools import islice, product
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +14,23 @@ from mutcleaner.core.alphabet import ProteinAlphabet
 from mutcleaner.core.dataset import MutationDataset
 from mutcleaner.core.mutation import AminoAcidMutation, AminoAcidMutationSet, CodonMutation, CodonMutationSet
 from mutcleaner.core.sequence import DNASequence, ProteinSequence, RNASequence
+
+
+def site_variants(num_sites, alleles, mutation_type, set_type):
+    """Generate unique non-wild-type variants, using the first allele as wild type."""
+    choices = [
+        [None] + [mutation_type(alleles[0], position, allele) for allele in alleles[1:]]
+        for position in range(num_sites)
+    ]
+    for genotype in product(*choices):
+        mutations = [mutation for mutation in genotype if mutation is not None]
+        if mutations:
+            yield set_type(mutations)
+
+
+@pytest.fixture(scope="module")
+def three_site_protein_variants():
+    return list(site_variants(3, "ACDEFGHIKLMNPQRSTVWY", AminoAcidMutation, AminoAcidMutationSet))
 
 
 class TestMutationDatasetInit:
@@ -675,7 +693,121 @@ class TestSaveLoad:
         assert metadata["coverage_percentage"] == expected_rows * 10
         assert metadata["num_unique_labels"] == exported["label"].nunique(dropna=False)
         assert metadata["has_unlabeled"] == exported["label"].isna().any()
+        assert metadata["benchmark_settings"] == []
         assert {"num_successful_mutation_sets", "num_failed_mutation_sets", "uncovered_positions", "submitted_covered_positions", "submitted_coverage_percentage"}.isdisjoint(metadata)
+
+    @pytest.mark.parametrize(
+        ("mutations_with_labels", "expected_settings"),
+        [
+            ([("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("E3F", 4.0), ("F4L", 5.0)], []),
+            ([("A0V,C1G", 1.0), ("A0V,D2E", 2.0), ("A0V,E3F", 3.0), ("C1G,D2E", 4.0), ("C1G,E3F", 5.0)], []),
+            ([("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("A0V,C1G", 4.0)], []),
+            ([("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("A0V,E3F", 4.0), ("C1G,F4L", 5.0)], ["1M+_to_1M+"]),
+            ([("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("A0V,C1G", 4.0), ("A0V,C1G,D2W", 5.0)], ["1M+_to_1M+"]),
+            ([("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("A0V,E3F", 4.0), ("A0V,C1G,D2E", 5.0)], ["1M+_to_1M+"]),
+            ([("A0V", 0.0), ("C1G", 2.0), ("D2E", 3.0), ("A0V,C1G", 4.0), ("A0V,C1G,D2E", 5.0)], ["1M+_to_1M+", "1M2M_to_3M+", "lowN_1M2M_to_3M+"]),
+            (
+                [("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("E3F", 4.0), ("A0V,C1G", 5.0), ("A0V,D2E", 6.0), ("A0V,E3F", 7.0), ("C1G,D2E", 8.0), ("A0V,F4L", 9.0)],
+                ["1M+_to_1M+"]
+            ),
+            (
+                [("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("E3F", 4.0), ("A0V,C1G", 5.0), ("A0V,D2E", 6.0), ("A0V,E3F", 7.0), ("C1G,D2E", 8.0), ("C1G,E3F", 9.0)],
+                ["1M+_to_1M+", "lowN_1M2M_to_heldout2M"]
+            ),
+            (
+                [("A0V", 1.0), ("C1G", 2.0), ("D2E", 3.0), ("E3F", 4.0), ("A0V,C1G", 5.0), ("A0V,D2E", 6.0), ("A0V,E3F", 7.0), ("C1G,D2E", 8.0), ("C1G,E3F", 9.0), ("A0V,C1G,D2E,E3F", 10.0)],
+                ["1M+_to_1M+", "1M2M_to_3M+", "lowN_1M2M_to_3M+", "lowN_1M2M_to_heldout2M"]
+            ),
+            ([("A0V", 1.0), ("C1G", 2.0), ("A0V,C1G", 3.0), ("A0V,C1G", 4.0), ("A0V,C1G", 5.0), ("A0V,C1G", 6.0), ("A0V,C1G", 7.0)], [])
+        ]
+    )
+    def test_save_by_reference_benchmark_settings(self, tmp_path, mutations_with_labels, expected_settings):
+        """Export supported benchmark settings based on labeled mutation order and 1M coverage."""
+        dataset = MutationDataset()
+        dataset.add_reference_sequence("ref1", ProteinSequence("ACDEFGHIKL"))
+        for mutation_str, label in mutations_with_labels:
+            mutation_set = AminoAcidMutationSet.from_string(mutation_str, sep=",", offset=0)
+            dataset.add_mutation_set(mutation_set, "ref1", label=label)
+
+        dataset.save_by_reference(tmp_path)
+        metadata = json.loads((tmp_path / "ref1" / "metadata.json").read_text(encoding="utf-8"))
+        assert metadata["benchmark_settings"] == expected_settings
+
+    def test_all_site_mut_saturation_boundary(self, three_site_protein_variants):
+        """The minimum qualifying size for three sites is 6800 distinct variants."""
+        variants = three_site_protein_variants[:6800]
+        assert MutationDataset._get_benchmark_settings(variants) == [
+            "1M+_to_1M+", "1M2M_to_3M+", "lowN_1M2M_to_3M+", "lowN_1M2M_to_heldout2M", "all_site_mut"
+        ]
+        assert "all_site_mut" not in MutationDataset._get_benchmark_settings(variants[:-1])
+
+    def test_all_site_mut_requires_every_position_subset(self, three_site_protein_variants):
+        """Exclude a dense library missing the double mutants at positions 0 and 1."""
+        variants = [variant for variant in three_site_protein_variants if variant.get_positions() != [0, 1]][:6800]
+        assert len(variants) == 6800
+        assert "all_site_mut" not in MutationDataset._get_benchmark_settings(variants)
+
+    def test_all_site_mut_excludes_saturated_two_site_library(self):
+        variants = list(site_variants(2, "ACDEFGHIKLMNPQRSTVWY", AminoAcidMutation, AminoAcidMutationSet))
+        assert len(variants) == 399
+        assert "all_site_mut" not in MutationDataset._get_benchmark_settings(variants)
+
+    def test_all_site_mut_excludes_codon_library(self):
+        # Use a T-containing wild type so every mutation has the DNA subtype.
+        codons = ["TTT"] + ["".join(bases) for bases in islice(product("ACGT", repeat=3), 19)]
+        variants = list(islice(site_variants(3, codons, CodonMutation, CodonMutationSet), 6800))
+        assert len(variants) == 6800
+        assert "all_site_mut" not in MutationDataset._get_benchmark_settings(variants)
+
+    def test_all_site_mut_ignores_duplicate_and_unlabeled_rows(self, tmp_path, three_site_protein_variants):
+        dataset = MutationDataset()
+        dataset.add_reference_sequence("ref1", ProteinSequence("AAA"))
+        for variant in three_site_protein_variants[:6799]:
+            dataset.add_mutation_set(variant, "ref1", label=0.0)
+        dataset.add_mutation_set(three_site_protein_variants[6798], "ref1", label=1.0)
+        dataset.add_mutation_set(three_site_protein_variants[6799], "ref1", label=None)
+
+        dataset.save_by_reference(tmp_path)
+        metadata = json.loads((tmp_path / "ref1" / "metadata.json").read_text(encoding="utf-8"))
+        assert metadata["num_mutation_sets"] == 6801
+        assert "all_site_mut" not in metadata["benchmark_settings"]
+
+    def test_save_by_reference_benchmark_settings_excludes_unlabeled_failed_and_recomputes_on_reload(self, tmp_path):
+        """Ignore unlabeled or failed rows when computing benchmark_settings and recompute after reload."""
+        dataset = MutationDataset()
+        dataset.add_reference_sequence("ref1", ProteinSequence("ACDEFGHIKL"))
+        entries = [
+            ("A0V", 1.0),
+            ("C1G", 2.0),
+            ("D2E", None),
+            ("E3F", ""),
+            ("F4L", float("nan")),
+            ("G0V", 3.0),
+            ("A0V,C1G", 4.0),
+            ("A0V,D2E", 5.0),
+            ("A0V,C1G,D2E", 6.0)
+        ]
+        for mutation_str, label in entries:
+            mutation_set = AminoAcidMutationSet.from_string(mutation_str, sep=",", offset=0)
+            dataset.add_mutation_set(mutation_set, "ref1", label=label)
+
+        export_dir = tmp_path / "export"
+        dataset.save_by_reference(export_dir)
+        metadata = json.loads((export_dir / "ref1" / "metadata.json").read_text(encoding="utf-8"))
+        assert metadata["benchmark_settings"] == ["1M+_to_1M+"]
+
+        loaded = MutationDataset.load_by_reference(export_dir, offset=0)
+        assert "benchmark_settings" not in loaded.reference_sequences["ref1"].metadata.get("dataset_metadata", {})
+
+        # Fill the missing D2E label so A0V,C1G,D2E becomes covered by labeled 1M variants.
+        for idx, mutation_set in enumerate(loaded.mutation_sets):
+            if str(mutation_set) == "D2E":
+                loaded.set_mutation_set_label(idx, 3.0)
+
+        reexport_dir = tmp_path / "reexport"
+        loaded.save_by_reference(reexport_dir)
+        reexported = json.loads((reexport_dir / "ref1" / "metadata.json").read_text(encoding="utf-8"))
+        assert reexported["benchmark_settings"] == ["1M+_to_1M+", "1M2M_to_3M+", "lowN_1M2M_to_3M+"]
 
     def test_save_load_by_reference(self):
         """Test saving and loading by reference sequence."""
@@ -746,6 +878,7 @@ class TestSaveLoad:
                         "coverage_percentage",
                         "num_unique_labels",
                         "has_unlabeled",
+                        "benchmark_settings",
                         "dataset_name",
                     ]
                     for field in required_fields:
