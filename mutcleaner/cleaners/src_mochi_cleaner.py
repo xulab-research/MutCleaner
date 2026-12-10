@@ -127,14 +127,6 @@ class SrcMoCHICleanerConfig(BaseCleanerConfig):
     # Worker count for validation and sequence reconstruction
     num_workers: int = 1
 
-    @property
-    def columns_to_add(self) -> dict[str, str]:
-        """Return constant ``name`` and ``wt_seq`` columns for the selected construct."""
-        return {
-            "name": self.reference_ids[self.construct],
-            "wt_seq": self.reference_sequences[self.construct]
-        }
-
     def validate(self) -> None:
         """Validate the Src MoCHI cleaner configuration.
 
@@ -206,7 +198,7 @@ def create_src_mochi_cleaner(data_path: str | Path, config: SrcMoCHICleanerConfi
 
     mutation_column = config.column_mapping["id"]
     label_column = config.column_mapping["mean_kcal/mol"]
-    columns_to_add = config.columns_to_add
+    columns_to_add = {"name": config.reference_ids[config.construct], "wt_seq": config.reference_sequences[config.construct]}
     first_position = 1 if config.construct == "FL" else 261
 
     pipeline = create_pipeline(data_path, config.pipeline_name)
@@ -328,7 +320,6 @@ def clean_src_mochi_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDatas
         raise ValueError(f"Expected a single MoCHI trait in ('Activity', 'Folding'), got {traits.tolist()!r}")
     trait = str(traits[0])
     construct = "FL" if len(add_step.kwargs["columns_to_add"]["wt_seq"]) == 536 else "KD"
-    source_table = f"GSE247740_{construct}_weights_{trait}.txt.gz"
     reference_scope = (
         "Full-length c-Src, residues 1-536 (mutated positions 268-536)"
         if construct == "FL"
@@ -339,9 +330,7 @@ def clean_src_mochi_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDatas
         "mutcleaner_version": __version__,
         "source_doi": "10.1126/sciadv.aea2726",
         "source_url": "https://doi.org/10.1126/sciadv.aea2726",
-        "source_data_url": f"https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/{source_table}",
-        "source_table": source_table,
-        "source_column": "mean_kcal/mol",
+        "source_data_url": f"https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/GSE247740_{construct}_weights_{trait}.txt.gz",
         "reference_scope": reference_scope,
         "reference_accession": "UniProt P12931",
         "measured_property": "Stability" if trait == "Folding" else "Activity",
