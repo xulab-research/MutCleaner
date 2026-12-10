@@ -746,6 +746,65 @@ class MutationDataset:
             sanitized = sanitized[:200]
         return sanitized
 
+    @staticmethod
+    def _get_benchmark_settings(labeled_mutation_sets: Sequence[MutationSet]) -> List[str]:
+        """Determine supported benchmark settings for exported labeled variants.
+
+        Parameters
+        ----------
+        labeled_mutation_sets : Sequence[MutationSet]
+            Successfully exported mutation sets that have non-empty labels.
+
+        Returns
+        -------
+        List[str]
+            Supported benchmark setting names. The all_site_mut setting requires
+            at least three amino acid sites, every nonempty subset of those sites,
+            and at least 85% of the non-wild-type amino acid combinations.
+        """
+        single_mutations = set()
+        multi_variants = {}
+
+        for mutation_set in labeled_mutation_sets:
+            if len(mutation_set) == 1:
+                single_mutations.add(mutation_set.mutations[0])
+            elif len(mutation_set) >= 2:
+                multi_variants[str(mutation_set)] = mutation_set
+
+        num_1m = len(single_mutations)
+        num_multi = len(multi_variants)
+        total_variants = num_1m + num_multi
+        covered_2m = 0
+        covered_3m_plus = 0
+
+        if single_mutations:
+            for mutation_set in multi_variants.values():
+                if all(mutation in single_mutations for mutation in mutation_set.mutations):
+                    if len(mutation_set) == 2:
+                        covered_2m += 1
+                    else:
+                        covered_3m_plus += 1
+
+        benchmark_settings = []
+        if num_1m >= 1 and num_multi >= 1 and total_variants >= 5:
+            benchmark_settings.append("1M+_to_1M+")
+        if num_1m >= 1 and covered_2m >= 1 and covered_3m_plus >= 1:
+            benchmark_settings.append("1M2M_to_3M+")
+            benchmark_settings.append("lowN_1M2M_to_3M+")
+        if num_1m >= 1 and covered_2m >= 5:
+            benchmark_settings.append("lowN_1M2M_to_heldout2M")
+        if single_mutations and all(isinstance(mutation, AminoAcidMutation) for mutation in single_mutations):
+            position_subsets = {(mutation.position,) for mutation in single_mutations}
+            position_subsets.update(tuple(variant.get_positions()) for variant in multi_variants.values())
+            num_sites = len({position for subset in position_subsets for position in subset})
+            if (
+                3 <= num_sites <= total_variants.bit_length()
+                and len(position_subsets) == (1 << num_sites) - 1
+                and total_variants * 20 >= 17 * (20 ** num_sites - 1)
+            ):
+                benchmark_settings.append("all_site_mut")
+        return benchmark_settings
+
     def save_by_reference(self, base_dir: Union[str, Path]) -> None:
         """
         Save dataset by reference_id, creating separate folders for each reference.
@@ -870,6 +929,7 @@ class MutationDataset:
                 raise ValueError(f"Reference {ref_id!r} contains out-of-range " f"{position_unit} positions: " f"{invalid_positions[:10]}")
 
             successful_rows = []
+            successful_mutation_sets = []
             failed_rows = []
             successful_positions = set()
             total_mutations = 0
@@ -906,6 +966,7 @@ class MutationDataset:
 
                     tqdm.write(f"Warning: Could not apply mutation " f"{mutation_name!r} for reference {ref_id!r}: " f"{error_message}")
                 else:
+                    successful_mutation_sets.append(mutation_set)
                     successful_positions.update(mutation_set.get_positions())
                     total_mutations += len(mutation_set)
 
@@ -922,6 +983,8 @@ class MutationDataset:
             exported_data = pd.DataFrame(successful_rows, columns=data_columns)
             exported_data.to_csv(ref_dir / "data.csv", index=False)
             exported_labels = exported_data["label"].astype("string").fillna("")
+            labeled_mutation_sets = [mutation_set for mutation_set, has_label in zip(successful_mutation_sets, exported_labels.ne("")) if has_label]
+            benchmark_settings = self._get_benchmark_settings(labeled_mutation_sets)
 
             # Save failed records separately instead of placing error text
             # inside the mutated_sequence column.
@@ -972,6 +1035,7 @@ class MutationDataset:
                 "coverage_percentage": coverage_percentage,
                 "num_unique_labels": exported_labels.nunique(),
                 "has_unlabeled": bool(exported_labels.eq("").any()),
+                "benchmark_settings": benchmark_settings,
                 "dataset_name": self.name,
             }
 
@@ -1140,7 +1204,7 @@ class MutationDataset:
         generated_fields = {
             "reference_id", "sequence_name", "sequence_type", "sequence_length", "position_unit",
             "num_mutation_sets", "total_mutations", "covered_positions", "coverage_percentage",
-            "num_unique_labels", "has_unlabeled", "dataset_name"
+            "num_unique_labels", "has_unlabeled", "benchmark_settings", "dataset_name"
         }
 
         # Process each reference directory
