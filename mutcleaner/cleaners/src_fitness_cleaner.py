@@ -123,27 +123,6 @@ class SrcFitnessCleanerConfig(BaseCleanerConfig):
     # Worker count for validation and sequence reconstruction
     num_workers: int = 1
 
-    @property
-    def source_label_column(self) -> str:
-        """Return the published scaled fitness column name for this run."""
-        return f"{self.construct}_{self.fitness_readout}_fitness_scaled"
-
-    @property
-    def column_mapping(self) -> dict[str, str]:
-        """Return source-to-standardized column mappings for the selected assay."""
-        return {
-            "variant_name": "mut_info",
-            self.source_label_column: "label"
-        }
-
-    @property
-    def columns_to_add(self) -> dict[str, str]:
-        """Return constant ``name`` and ``wt_seq`` columns for the selected construct."""
-        return {
-            "name": self.reference_ids[self.construct],
-            "wt_seq": self.reference_sequences[self.construct]
-        }
-
     def validate(self) -> None:
         """Validate the Src fitness cleaner configuration.
 
@@ -191,8 +170,9 @@ def create_src_fitness_cleaner(data_path: str | Path, config: SrcFitnessCleanerC
     elif not isinstance(config, SrcFitnessCleanerConfig):
         raise TypeError("config must be a SrcFitnessCleanerConfig, dict, JSON path or None")
 
-    column_mapping = config.column_mapping
-    columns_to_add = config.columns_to_add
+    source_label_column = f"{config.construct}_{config.fitness_readout}_fitness_scaled"
+    column_mapping = {"variant_name": "mut_info", source_label_column: "label"}
+    columns_to_add = {"name": config.reference_ids[config.construct], "wt_seq": config.reference_sequences[config.construct]}
     first_position = 1 if config.construct == "FL" else 261
 
     pipeline = create_pipeline(data_path, config.pipeline_name)
@@ -321,8 +301,6 @@ def clean_src_fitness_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDat
         "source_doi": "10.1126/sciadv.aea2726",
         "source_url": "https://doi.org/10.1126/sciadv.aea2726",
         "source_data_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/GSE247740_Fitness_scores.txt.gz",
-        "source_table": "GSE247740_Fitness_scores.txt.gz",
-        "source_column": source_column,
         "reference_scope": reference_scope,
         "reference_accession": "UniProt P12931",
         "measured_property": "Activity" if kinase else "Expression",
