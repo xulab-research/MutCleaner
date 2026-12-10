@@ -265,8 +265,6 @@ def clean_kras_fitness_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDa
         "source_doi": "10.1038/s41586-023-06954-0",
         "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
         "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-06954-0/MediaObjects/41586_2023_6954_MOESM5_ESM.xlsx",
-        "source_table": "Supplementary Table 4 (TableS4)",
-        "source_column": "nor_fitness",
         "reference_scope": reference_scope,
         "reference_accession": "UniProt P01116-2",
         "measured_property": "Binding",
