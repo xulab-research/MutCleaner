@@ -30,6 +30,7 @@ hd_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1038/s41586-024-08370-4",
     "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
+    "source_data_url": "https://doi.org/10.5281/zenodo.11043642",
     "measured_property": "Expression",
     "measurement_type": "Normalized aPCA fitness",
     "label_unit": "dimensionless",
@@ -76,6 +77,7 @@ hd_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1038/s41586-024-08370-4",
     "source_url": "https://www.nature.com/articles/s41586-024-08370-4",
+    "source_data_url": "https://doi.org/10.5281/zenodo.11043642",
     "measured_property": "Stability",
     "measurement_type": "Sign-reversed scaled homologue-averaged folding ΔΔG",
     "label_unit": "dimensionless",
@@ -173,11 +175,8 @@ protein_dhfr_dataset.metadata.update({
     "source_doi": "10.1126/science.adh3860",
     "source_url": "https://doi.org/10.1126/science.adh3860",
     "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
-    "source_table": "fitness_data_wt.csv",
-    "source_column": "m",
     "reference_scope": "Full 159-aa chromosomal DHFR protein",
     "reference_accession": "UniProt P0ABQ4 (RefSeq NP_414590.1)",
-    "source_residue_range": [26, 28],
     "measured_property": "Organismal Fitness",
     "measurement_type": "Mean relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression across synonymous genotypes",
     "label_unit": "per generation",
@@ -229,6 +228,7 @@ cdna_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1038/s41586-023-06328-6",
     "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
+    "source_data_url": "https://doi.org/10.5281/zenodo.7992926",
     "measured_property": "Stability",
     "measurement_type": "ΔΔG",
     "label_unit": "kcal/mol",
@@ -282,6 +282,7 @@ cdna_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1038/s41586-023-06328-6",
     "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
+    "source_data_url": "https://doi.org/10.5281/zenodo.7992926",
     "measured_property": "Stability",
     "measurement_type": "ΔG",
     "label_unit": "kcal/mol",
@@ -344,8 +345,6 @@ for assay in ASSAYS:
         "source_doi": "10.1038/s41586-023-06954-0",
         "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
         "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-06954-0/MediaObjects/41586_2023_6954_MOESM5_ESM.xlsx",
-        "source_table": "Supplementary Table 4 (TableS4)",
-        "source_column": "nor_fitness",
         "reference_scope": reference_scope,
         "reference_accession": "UniProt P01116-2",
         "measured_property": "Binding",
@@ -398,9 +397,6 @@ kras_mavedb_dataset.metadata.update({
     "source_doi": "10.1038/s41586-023-06954-0",
     "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
     "source_data_url": "https://www.mavedb.org/experiment-sets/urn:mavedb:00000115",
-    "source_table": "MaveDB K27 block score tables",
-    "source_column": "score",
-    "source_score_set_urns": ["urn:mavedb:00000115-a-12", "urn:mavedb:00000115-a-11", "urn:mavedb:00000115-a-10"],
     "reference_scope": "Full-length KRAS4B, residues 1-188 (mutated positions 2-188)",
     "reference_accession": "UniProt P01116-2",
     "measured_property": "Binding",
@@ -462,8 +458,6 @@ for assay in ASSAYS:
         "source_doi": "10.1038/s41586-023-06954-0",
         "source_url": "https://www.nature.com/articles/s41586-023-06954-0",
         "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-023-06954-0/MediaObjects/41586_2023_6954_MOESM6_ESM.xlsx",
-        "source_table": "Supplementary Table 5 (TableS5)",
-        "source_column": "mean_kcal/mol",
         "reference_scope": reference_scope,
         "reference_accession": "UniProt P01116-2",
         "measured_property": "Stability" if assay == "folding" else "Binding",
@@ -516,6 +510,7 @@ for dataset_filepath in sorted(downloaded_files.values()):
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s43588-024-00716-2",
         "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
+        "source_data_url": "https://github.com/Gonglab-THU/GeoStab",
         "measured_property": "Stability",
         "measurement_type": "ΔΔG",
         "label_unit": "kcal/mol",
@@ -569,6 +564,7 @@ for dataset_filepath in sorted(downloaded_files.values()):
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s43588-024-00716-2",
         "source_url": "https://www.nature.com/articles/s43588-024-00716-2",
+        "source_data_url": "https://github.com/Gonglab-THU/GeoStab",
         "measured_property": "Stability",
         "measurement_type": "ΔTm",
         "label_unit": "°C",
@@ -628,14 +624,20 @@ assay_metadata = {
     "Binding": ("Binding", "Binding fitness", "BindingPCA")
 }
 for reference_id in archstabms1e10_sup4_dataset.list_reference_sequences():
+    library = reference_id.split("_", 1)[0]
     phenotype = reference_id.rsplit("_", 1)[1]
     measured_property, measurement_type, assay = assay_metadata[phenotype]
+    reference_scope = "Full-length human c-Src, residues 1-536 (mutated positions 332-352)" if library == "4" else "Human GRB2 C-terminal SH3 domain, residues 159-214 (56 aa)"
+    reference_accession = "UniProt P12931" if library == "4" else "UniProt P62993 (residues 159-214)"
     reference_dataset = archstabms1e10_sup4_dataset.filter_by_reference(reference_id)
     reference_dataset.name = archstabms1e10_sup4_dataset.name
     reference_dataset.metadata.update({
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-024-07966-0",
         "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
+        "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-024-07966-0/MediaObjects/41586_2024_7966_MOESM6_ESM.xlsx",
+        "reference_scope": reference_scope,
+        "reference_accession": reference_accession,
         "measured_property": measured_property,
         "measurement_type": measurement_type,
         "label_unit": "dimensionless",
@@ -697,12 +699,17 @@ trait_metadata = {
 for reference_id in archstabms1e10_sup5_dataset.list_reference_sequences():
     library, trait = reference_id.split("_")
     measured_property, measurement_type = trait_metadata[trait]
+    reference_scope = "Full-length human c-Src, residues 1-536 (mutated positions 332-352)" if library == "4" else "Human GRB2 C-terminal SH3 domain, residues 159-214 (56 aa)"
+    reference_accession = "UniProt P12931" if library == "4" else "UniProt P62993 (residues 159-214)"
     reference_dataset = archstabms1e10_sup5_dataset.filter_by_reference(reference_id)
     reference_dataset.name = archstabms1e10_sup5_dataset.name
     reference_dataset.metadata.update({
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1038/s41586-024-07966-0",
         "source_url": "https://www.nature.com/articles/s41586-024-07966-0",
+        "source_data_url": "https://static-content.springer.com/esm/art%3A10.1038%2Fs41586-024-07966-0/MediaObjects/41586_2024_7966_MOESM7_ESM.xlsx",
+        "reference_scope": reference_scope,
+        "reference_accession": reference_accession,
         "measured_property": measured_property,
         "measurement_type": measurement_type,
         "label_unit": "kcal/mol",
@@ -771,6 +778,9 @@ antitoxin_pard3_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1038/s41559-022-01688-0",
     "source_url": "https://www.nature.com/articles/s41559-022-01688-0",
+    "source_data_url": "https://github.com/ddingding/coevolution_mechanism",
+    "reference_scope": "Full-length Mesorhizobium opportunistum ParD3 antitoxin, residues 1-93 (combinatorial mutations at positions 61, 64, and 80)",
+    "reference_accession": "UniProt F7YBW8",
     "measured_property": "Organismal Fitness",
     "measurement_type": "Normalized fitness difference (variant minus wild type)",
     "label_unit": "dimensionless",
@@ -818,8 +828,8 @@ pard3_pare2_dataset.metadata.update({
     "source_doi": "10.7554/eLife.60924",
     "source_url": "https://doi.org/10.7554/eLife.60924",
     "source_data_url": "https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE153897",
-    "source_table": "GSE153897_Variant_fitness.csv.gz",
-    "source_column": "W_ParE2",
+    "reference_scope": "Full-length Mesorhizobium opportunistum ParD3 antitoxin, residues 1-93 (combinatorial mutations at positions 61, 64, and 80)",
+    "reference_accession": "UniProt F7YBW8",
     "measured_property": "Organismal Fitness",
     "measurement_type": "ParE2 fitness minus the measured wild-type score",
     "label_unit": "dimensionless",
@@ -917,6 +927,9 @@ for sub_name, spec in TRPB_LIBRARIES.items():
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1073/pnas.2400439121",
         "source_url": "https://www.pnas.org/doi/10.1073/pnas.2400439121",
+        "source_data_url": "https://doi.org/10.22002/h5rah-5z170",
+        "reference_scope": "Engineered Thermotoga maritima TrpB variant Tm9D8* (389 aa with 10 background substitutions: P19G, E30G, I69V, K96L, P140L, N167D, I184F, L213P, G228S, T292S) plus C-terminal LEHHHHHH His6 tag (397 aa)",
+        "reference_accession": "UniProt P50909 (Tm9D8* background with C-terminal LEHHHHHH tag)",
         "measured_property": "Organismal Fitness",
         "measurement_type": "Normalized growth fitness difference (variant minus library-specific parent)",
         "label_unit": "dimensionless",
@@ -969,6 +982,9 @@ dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1002/pro.70112",
     "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
+    "source_data_url": "https://doi.org/10.5281/zenodo.10658344",
+    "reference_scope": "Full-length human myoglobin, residues 1-154",
+    "reference_accession": "UniProt P02144",
     "measured_property": "Expression",
     "measurement_type": "Expression fitness score",
     "label_unit": "dimensionless",
@@ -1017,11 +1033,8 @@ phoq_dataset.metadata.update({
     "source_doi": "10.1126/science.1257360",
     "source_url": "https://www.science.org/doi/10.1126/science.1257360",
     "source_data_url": "https://github.com/WeilabMSU/CLADE/blob/main/Input/PhoQ.xlsx",
-    "source_table": "PhoQ.xlsx",
-    "source_column": "Fitness",
     "reference_scope": "Full 486-aa E. coli K-12 PhoQ sensor histidine kinase",
     "reference_accession": "UniProt P23837",
-    "source_residue_positions": [284, 285, 288, 289],
     "measured_property": "Activity",
     "measurement_type": "High-Mg2+ FACS enrichment ratio divided by the measured wild-type value (WT = 1)",
     "label_unit": "dimensionless",
@@ -1073,6 +1086,9 @@ ctxm_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1073/pnas.2313513121",
     "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
+    "source_data_url": "https://github.com/Palzkill-Lab/CTXM_epistasis",
+    "reference_scope": "E. coli CTX-M-14 beta-lactamase, residues 8-291 (284 aa; N-terminal 7 signal-peptide residues omitted; combinatorial active-site mutations across 17 positions)",
+    "reference_accession": "UniProt Q9L5C7 (residues 8-291)",
     "measured_property": "Organismal Fitness",
     "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
     "label_unit": "dimensionless",
@@ -1124,6 +1140,9 @@ ctxm_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1073/pnas.2313513121",
     "source_url": "https://www.pnas.org/doi/10.1073/pnas.2313513121",
+    "source_data_url": "https://github.com/Palzkill-Lab/CTXM_epistasis",
+    "reference_scope": "E. coli CTX-M-14 beta-lactamase, residues 8-291 (284 aa; N-terminal 7 signal-peptide residues omitted; combinatorial active-site mutations across 17 positions)",
+    "reference_accession": "UniProt Q9L5C7 (residues 8-291)",
     "measured_property": "Organismal Fitness",
     "measurement_type": "Relative fitness (log10 enrichment relative to wild type)",
     "label_unit": "dimensionless",
@@ -1176,7 +1195,6 @@ dataset_filepath = Path("raw_dataset/Src_Dataset/GSE247740_Fitness_scores.txt.gz
 
 for construct, readout in ASSAYS:
     assay_slug = f"{construct}_{readout}"
-    source_column = f"{construct}_{readout}_fitness_scaled"
     kinase = readout == "kinase"
     artifact_dir = Path("logs/Src_Fitness_Dataset") / assay_slug
     artifact_dir.mkdir(parents=True, exist_ok=True)
@@ -1191,8 +1209,6 @@ for construct, readout in ASSAYS:
         "source_doi": "10.1126/sciadv.aea2726",
         "source_url": "https://doi.org/10.1126/sciadv.aea2726",
         "source_data_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/GSE247740_Fitness_scores.txt.gz",
-        "source_table": "GSE247740_Fitness_scores.txt.gz",
-        "source_column": source_column,
         "reference_scope": REFERENCE_SCOPES[construct],
         "reference_accession": "UniProt P12931",
         "measured_property": "Activity" if kinase else "Expression",
@@ -1243,8 +1259,8 @@ source_dir = Path("raw_dataset/Src_Dataset")
 
 for construct, trait in ASSAYS:
     assay_slug = f"{construct}_{trait}"
-    source_table = f"GSE247740_{construct}_weights_{trait}.txt.gz"
-    dataset_filepath = source_dir / source_table
+    source_filename = f"GSE247740_{construct}_weights_{trait}.txt.gz"
+    dataset_filepath = source_dir / source_filename
     artifact_dir = Path("logs/Src_MoCHI_Dataset") / assay_slug
     artifact_dir.mkdir(parents=True, exist_ok=True)
 
@@ -1257,9 +1273,7 @@ for construct, trait in ASSAYS:
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": "10.1126/sciadv.aea2726",
         "source_url": "https://doi.org/10.1126/sciadv.aea2726",
-        "source_data_url": f"https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/{source_table}",
-        "source_table": source_table,
-        "source_column": "mean_kcal/mol",
+        "source_data_url": f"https://ftp.ncbi.nlm.nih.gov/geo/series/GSE247nnn/GSE247740/suppl/{source_filename}",
         "reference_scope": REFERENCE_SCOPES[construct],
         "reference_accession": "UniProt P12931",
         "measured_property": "Stability" if trait == "Folding" else "Activity",
@@ -1300,6 +1314,27 @@ SOURCE_DOI_BY_FILENAME = {
     "SARS-CoV-2-RBD_DMS_Omicron-XBB-BQ_bc_binding.csv": "10.1371/journal.ppat.1011901",
     "SARS-CoV-2-RBD_DMS_Omicron-EG5-FLip-BA286_bc_binding.csv": "10.1093/ve/veae067"
 }
+SOURCE_DATA_URL_BY_FILENAME = {
+    "SARS-CoV-2-RBD_DMS_variants_bc_binding.csv": "https://github.com/jbloomlab/SARS-CoV-2-RBD_DMS_variants",
+    "SARS-CoV-2-RBD_Delta_bc_binding.csv": "https://github.com/jbloomlab/SARS-CoV-2-RBD_Delta",
+    "SARS-CoV-2-RBD_DMS_Omicron_bc_binding.csv": "https://github.com/jbloomlab/SARS-CoV-2-RBD_DMS_Omicron",
+    "SARS-CoV-2-RBD_DMS_Omicron-XBB-BQ_bc_binding.csv": "https://github.com/tstarrlab/SARS-CoV-2-RBD_DMS_Omicron-XBB-BQ",
+    "SARS-CoV-2-RBD_DMS_Omicron-EG5-FLip-BA286_bc_binding.csv": "https://github.com/tstarrlab/SARS-CoV-2-RBD_DMS_Omicron-EG5-FLip-BA286"
+}
+REFERENCE_METADATA_BY_TARGET = {
+    "Wuhan-Hu-1": ("SARS-CoV-2 Wuhan-Hu-1 Spike receptor-binding domain (RBD), residues 331-531 (201 aa)", "UniProt P0DTC2 (residues 331-531)"),
+    "Alpha": ("SARS-CoV-2 Alpha Spike RBD, residues 331-531 (201 aa; Wuhan-Hu-1 with N501Y)", "UniProt P0DTC2 (residues 331-531, Alpha background)"),
+    "Beta": ("SARS-CoV-2 Beta Spike RBD, residues 331-531 (201 aa; Wuhan-Hu-1 with K417N, E484K, N501Y)", "UniProt P0DTC2 (residues 331-531, Beta background)"),
+    "Eta": ("SARS-CoV-2 Eta Spike RBD, residues 331-531 (201 aa; Wuhan-Hu-1 with E484K)", "UniProt P0DTC2 (residues 331-531, Eta background)"),
+    "Delta": ("SARS-CoV-2 Delta Spike RBD, residues 331-531 (201 aa; Wuhan-Hu-1 with L452R, T478K)", "UniProt P0DTC2 (residues 331-531, Delta background)"),
+    "Omicron_BA1": ("SARS-CoV-2 Omicron BA.1 Spike RBD, residues 331-531 (201 aa; 15 substitutions relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron BA.1 background)"),
+    "Omicron_BA2": ("SARS-CoV-2 Omicron BA.2 Spike RBD, residues 331-531 (201 aa; 16 substitutions relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron BA.2 background)"),
+    "Omicron_BQ11": ("SARS-CoV-2 Omicron BQ.1.1 Spike RBD, residues 331-531 (201 aa; 20 substitutions relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron BQ.1.1 background)"),
+    "Omicron_XBB15": ("SARS-CoV-2 Omicron XBB.1.5 Spike RBD, residues 331-531 (201 aa; 22 substitutions relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron XBB.1.5 background)"),
+    "Omicron_EG5": ("SARS-CoV-2 Omicron EG.5 Spike RBD, residues 331-531 (201 aa; 23 substitutions relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron EG.5 background)"),
+    "Omicron_FLip": ("SARS-CoV-2 Omicron FLip (XBB.1.5+L455F+F456L) Spike RBD, residues 331-531 (201 aa; 24 substitutions relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron FLip background)"),
+    "Omicron_BA286": ("SARS-CoV-2 Omicron BA.2.86 Spike RBD, residues 331-531 (200 aa; 25 substitutions and V483del relative to Wuhan-Hu-1)", "UniProt P0DTC2 (residues 331-531, Omicron BA.2.86 background)")
+}
 
 # Prepare data
 mutcleaner.download_rbd_ace2_source_file("raw_dataset/RBD_ACE2_Dataset", overwrite=True)
@@ -1311,6 +1346,7 @@ dataset_file_paths = sorted(raw_data_dir.glob("*.csv"))
 for dataset_file_path in dataset_file_paths:
     dataset_name = dataset_file_path.stem
     source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
+    source_data_url = SOURCE_DATA_URL_BY_FILENAME[dataset_file_path.name]
 
     artifact_csv_dir = Path("logs/RBD_ACE2_Dataset") / dataset_name
     artifact_path = artifact_csv_dir / "artifacts.pkl"
@@ -1324,12 +1360,19 @@ for dataset_file_path in dataset_file_paths:
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": source_doi,
         "source_url": f"https://doi.org/{source_doi}",
+        "source_data_url": source_data_url,
         "measured_property": "Binding",
         "measurement_type": "Δlog10Ka",
         "label_unit": "dimensionless",
         "label_direction": "higher_is_more",
         "assay": "Yeast display ACE2 titration (FACS)"
     })
+    for target_name, sequence in rbd_ace2_dataset.reference_sequences.items():
+        reference_scope, reference_accession = REFERENCE_METADATA_BY_TARGET[target_name]
+        sequence.metadata["dataset_metadata"] = {
+            "reference_scope": reference_scope,
+            "reference_accession": reference_accession
+        }
     rbd_ace2_dataset.save(str(cleaned_dataset_dir), save_type="mutcleaner")
     rbd_ace2_cleaning_pipeline.save_artifacts(artifact_path, format="pickle")
 
@@ -1385,6 +1428,11 @@ SOURCE_DOI_BY_FILENAME = {
     "SARS-CoV-2-RBD_MAP_Rockefeller.csv": "10.1038/s41467-021-24435-8",
     "SARS-CoV-2-RBD_MAP_Vir_mAbs.csv": "10.1038/s41586-021-03807-6"
 }
+SOURCE_DATA_URL_BY_FILENAME = {
+    "SARS-CoV-2-RBD_MAP_Moderna.csv": "https://github.com/jbloomlab/SARS-CoV-2-RBD_MAP_Moderna",
+    "SARS-CoV-2-RBD_MAP_Rockefeller.csv": "https://github.com/jbloomlab/SARS-CoV-2-RBD_MAP_Rockefeller",
+    "SARS-CoV-2-RBD_MAP_Vir_mAbs.csv": "https://github.com/jbloomlab/SARS-CoV-2-RBD_MAP_Vir_mAbs"
+}
 
 # Prepare data
 mutcleaner.download_rbd_antibody_source_file("raw_dataset/RBD_Antibody_Dataset", overwrite=True, sub_dataset=None)
@@ -1407,10 +1455,14 @@ for dataset_file_path in dataset_file_paths:
 
     # Save data
     source_doi = SOURCE_DOI_BY_FILENAME[dataset_file_path.name]
+    source_data_url = SOURCE_DATA_URL_BY_FILENAME[dataset_file_path.name]
     rbd_antibody_dataset.metadata.update({
         "mutcleaner_version": mutcleaner.__version__,
         "source_doi": source_doi,
         "source_url": f"https://doi.org/{source_doi}",
+        "source_data_url": source_data_url,
+        "reference_scope": "SARS-CoV-2 Wuhan-Hu-1 Spike receptor-binding domain (RBD), residues 331-531 (201 aa)",
+        "reference_accession": "UniProt P0DTC2 (residues 331-531)",
         "measured_property": "Binding",
         "measurement_type": "Antibody-binding escape fraction (WT minus variant)",
         "label_unit": "dimensionless",
@@ -1485,11 +1537,8 @@ tev_dataset.metadata.update({
     "source_doi": "10.1016/j.cels.2026.101739",
     "source_url": "https://doi.org/10.1016/j.cels.2026.101739",
     "source_data_url": "https://doi.org/10.5281/zenodo.10779337",
-    "source_table": "flighted_fitnesses.csv",
-    "source_column": "Fitness Mean",
     "reference_scope": "Engineered 233-aa TEV NIa protease catalytic domain (N-terminal GESL replaced by M, C-terminal ELVYSQ truncated, S219V background)",
     "reference_accession": "UniProt P04517 (residues 2042-2273 with N-terminal M and S219V)",
-    "source_residue_positions": [146, 148, 167, 170],
     "measured_property": "Activity",
     "measurement_type": "FLIGHTED-DHARMA inferred fitness mean minus the measured wild-type value (WT = 0)",
     "label_unit": "dimensionless",
@@ -1588,6 +1637,7 @@ mgnify_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.64898/2026.05.19.726285",
     "source_url": "https://www.biorxiv.org/content/10.64898/2026.05.19.726285v1",
+    "source_data_url": "https://doi.org/10.5281/zenodo.19411306",
     "measured_property": "Stability",
     "measurement_type": "ΔΔG",
     "label_unit": "kcal/mol",
@@ -1639,6 +1689,7 @@ codon_cdna_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1038/s41586-023-06328-6",
     "source_url": "https://www.nature.com/articles/s41586-023-06328-6",
+    "source_data_url": "https://doi.org/10.5281/zenodo.7992926",
     "measured_property": "Stability",
     "measurement_type": "ΔΔG",
     "label_unit": "kcal/mol",
@@ -1686,11 +1737,8 @@ codon_dhfr_dataset.metadata.update({
     "source_doi": "10.1126/science.adh3860",
     "source_url": "https://doi.org/10.1126/science.adh3860",
     "source_data_url": "https://doi.org/10.5281/zenodo.13837982",
-    "source_table": "fitness_data_wt.csv",
-    "source_column": "m",
     "reference_scope": "Full 477-nt chromosomal folA coding sequence",
     "reference_accession": "NC_000913.3:49823-50299 (translates to UniProt P0ABQ4 / RefSeq NP_414590.1)",
-    "source_residue_range": [26, 28],
     "measured_property": "Organismal Fitness",
     "measurement_type": "Relative growth rate difference (selection coefficient m, per generation) from grouped-binomial logit regression",
     "label_unit": "per generation",
@@ -1791,6 +1839,9 @@ dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1002/pro.70112",
     "source_url": "https://onlinelibrary.wiley.com/doi/full/10.1002/pro.70112",
+    "source_data_url": "https://doi.org/10.5281/zenodo.10658344",
+    "reference_scope": "Full 462-nt yeast-expressed human myoglobin coding sequence (154 codons, translates to residues 1-154)",
+    "reference_accession": "UniProt P02144 (protein translation)",
     "measured_property": "Expression",
     "measurement_type": "Expression fitness score",
     "label_unit": "dimensionless",
@@ -1837,16 +1888,27 @@ hydro_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1126/science.adq3948",
     "source_url": "https://www.science.org/doi/10.1126/science.adq3948",
+    "source_data_url": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE266nnn/GSE266299/suppl/GSE266299_sparse_DTS_core_mutagenesis_scores.csv.gz",
     "measured_property": "Stability",
     "label_unit": "dimensionless",
     "label_direction": "higher_is_more",
     "assay": "Yeast abundance protein-fragment complementation assay (AbundancePCA)"
 })
+reference_metadata = {
+    "CI-2A": ("Barley chymotrypsin inhibitor 2A (CI-2A) core domain, residues 22-84 (63 aa)", "UniProt P01053 (residues 22-84)"),
+    "CspA": ("E. coli K-12 cold shock protein CspA, residues 5-69 (65 aa)", "UniProt P0A9X9 (residues 5-69)"),
+    "FYN-SH3": ("Human FYN SH3 domain, residues 85-141 (57 aa)", "UniProt P06241 (residues 85-141)")
+}
 inferred = hydro_cleaning_pipeline.get_step_result("infer_mutations_from_sequences")
 proteins_with_wt = set(inferred.loc[inferred["inferred_mutations"] == "WT", "name"])
 for protein, sequence in hydro_dataset.reference_sequences.items():
     measurement_type = "AbundancePCA fitness difference (variant minus native wild type)" if protein in proteins_with_wt else "AbundancePCA fitness (unscaled DiMSum score)"
-    sequence.metadata["dataset_metadata"] = {"measurement_type": measurement_type}
+    reference_scope, reference_accession = reference_metadata[protein]
+    sequence.metadata["dataset_metadata"] = {
+        "reference_scope": reference_scope,
+        "reference_accession": reference_accession,
+        "measurement_type": measurement_type
+    }
 
 hydro_dataset.save("cleaned_dataset/cleaned_Hydro_Dataset", save_type="mutcleaner")
 hydro_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
@@ -1881,6 +1943,9 @@ crx_dataset.metadata.update({
     "mutcleaner_version": mutcleaner.__version__,
     "source_doi": "10.1101/gr.279415.124",
     "source_url": "https://doi.org/10.1101/gr.279415.124",
+    "source_data_url": "https://github.com/barakcohenlab/crx-dms-manuscript",
+    "reference_scope": "Full-length human CRX, residues 1-299 (mutated positions 2-299)",
+    "reference_accession": "UniProt O43186",
     "measured_property": "Activity",
     "measurement_type": "Mean activity score normalized to wild type",
     "label_unit": "dimensionless",
@@ -1898,3 +1963,74 @@ for artifact_name, artifact_df in crx_cleaning_pipeline.artifacts.items():
 ### Advanced Settings
 
 See {py:class}`mutcleaner.cleaners.CRXCleanerConfig` for details.
+## DBD-2017 Dataset
+
+### Basic Usage
+
+Generate `dt_output_11P.csv` and `dt_output_SR1.csv` by running `1_calc-meanF_11P.R` and `2_calc-meanF_SR1.R` from [JoeThorntonLab/nature-2017_RH-scanning](https://github.com/JoeThorntonLab/nature-2017_RH-scanning) ([Starr et al.](https://doi.org/10.1038/nature23902)), place both files in `raw_dataset/DBD_2017_Dataset/`, and run the example from the directory containing `raw_dataset/`.
+
+The cleaner supports all four combinatorial four-site deep mutational scanning assays across both genetic backgrounds (`AncSR1+11P` and `AncSR1`) and both DNA response elements (`ERE` and `SRE`). Full 82-residue DNA-binding domain reference sequences 鈥?`AncSR1` (GenBank `AJC02122.1`, PDB `4OLN`) and `AncSR1+11P` (`AJC02122.1` plus the 11 permissive substitutions `W22L`, `V39H`, `V42L`, `K74L`, `G76A`, `Q77R`, `R78K`, `K79S`, `E80K`, `R81K`, and `R82L` from [McKeown et al., Fig. S4A](https://doi.org/10.1016/j.cell.2014.09.003)) 鈥?are built into `DBD2017CleanerConfig`. Each 4-character recognition-helix variant (`AAseq`, wild type `EGKA`) is mapped to 1-based DBD positions 25, 26, 28, and 29 (exported as zero-based indices 24, 25, 27, and 28).
+
+Following the original study (`Methods` and `5_assess-replicates.R`), the cleaner removes stop-codon (`*`) variants, the wild-type (`EGKA`) row, low-coverage variants with `pooled.cfu < 15`, and non-finite `pooled.meanF` entries, and retains the calibrated pooled maximum-likelihood mean natural-log GFP fluorescence directly as the label (without subtracting wild type, because `EGKA` has pooled coverage below 15 cells in both `SRE` libraries).
+
+```python
+from pathlib import Path
+
+import mutcleaner
+
+ASSAYS = (
+    ("AncSR1+11P", "ERE", "dt_output_11P.csv", "AncSR1_11P_ERE"),
+    ("AncSR1+11P", "SRE", "dt_output_11P.csv", "AncSR1_11P_SRE"),
+    ("AncSR1", "ERE", "dt_output_SR1.csv", "AncSR1_ERE"),
+    ("AncSR1", "SRE", "dt_output_SR1.csv", "AncSR1_SRE")
+)
+
+REFERENCE_METADATA = {
+    "AncSR1+11P": (
+        "Full 82-residue AncSR1+11P steroid receptor DNA-binding domain (AncSR1 DBD with 11 permissive substitutions W22L, V39H, V42L, K74L, G76A, Q77R, R78K, K79S, E80K, R81K, R82L; combinatorial mutations at recognition-helix positions 25, 26, 28, and 29; yeast assay expresses an N-terminal SV40 NLS-Gal4 AD-IQQGGSGGS fusion)",
+        "GenBank AJC02122.1 (AncSR1 DBD; 11P substitutions from McKeown et al., Cell 2014, Fig. S4A)"
+    ),
+    "AncSR1": (
+        "Full 82-residue AncSR1 steroid receptor DNA-binding domain (combinatorial mutations at recognition-helix positions 25, 26, 28, and 29; yeast assay expresses an N-terminal SV40 NLS-Gal4 AD-IQQGGSGGS fusion)",
+        "GenBank AJC02122.1; PDB 4OLN"
+    )
+}
+
+# File settings
+dataset_dir = Path("raw_dataset/DBD_2017_Dataset")
+
+for background, response_element, filename, assay_slug in ASSAYS:
+    dataset_filepath = dataset_dir / filename
+    artifact_dir = Path("logs/DBD_2017_Dataset") / assay_slug
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    # Clean data
+    dbd_2017_pipeline = mutcleaner.cleaners.create_dbd_2017_cleaner(dataset_filepath, config={"background": background, "response_element": response_element})
+    dbd_2017_pipeline, dbd_2017_dataset = mutcleaner.cleaners.clean_dbd_2017_dataset(dbd_2017_pipeline)
+
+    # Save data
+    reference_scope, reference_accession = REFERENCE_METADATA[background]
+    dbd_2017_dataset.metadata.update({
+        "mutcleaner_version": mutcleaner.__version__,
+        "source_doi": "10.1038/nature23902",
+        "source_url": "https://doi.org/10.1038/nature23902",
+        "source_data_url": "https://github.com/JoeThorntonLab/nature-2017_RH-scanning",
+        "reference_scope": reference_scope,
+        "reference_accession": reference_accession,
+        "measured_property": "Activity",
+        "measurement_type": "Calibrated pooled maximum-likelihood mean natural-log GFP fluorescence (pooled CFU >= 15)",
+        "label_unit": "dimensionless",
+        "label_direction": "higher_is_more",
+        "assay": f"Yeast {response_element}2-yeGFP transcriptional reporter FACS-seq assay ({background} background)"
+    })
+    dbd_2017_dataset.save(f"cleaned_dataset/cleaned_DBD_2017_Dataset/{assay_slug}", save_type="mutcleaner")
+    dbd_2017_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+    # Export artifacts as CSV
+    for artifact_name, artifact_df in dbd_2017_pipeline.artifacts.items():
+        artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.DBD2017CleanerConfig` for details.
