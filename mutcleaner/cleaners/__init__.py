@@ -156,6 +156,11 @@ from .rho_max_cleaner import (
     create_rho_max_cleaner,
     clean_rho_max_dataset
 )
+from .dbd_2017_cleaner import (
+    DBD2017CleanerConfig,
+    create_dbd_2017_cleaner,
+    clean_dbd_2017_dataset
+)
 
 
 __all__ = [
@@ -255,4 +260,7 @@ __all__ = [
     "RhoMaxCleanerConfig",
     "create_rho_max_cleaner",
     "clean_rho_max_dataset",
+    "DBD2017CleanerConfig",
+    "create_dbd_2017_cleaner",
+    "clean_dbd_2017_dataset",
 ]
