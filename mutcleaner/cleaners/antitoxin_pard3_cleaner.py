@@ -194,22 +194,30 @@ def create_antitoxin_pard3_cleaner(data_path: Union[str, Path], config: Optional
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 add_columns,
                 columns_to_add={
                     "name": "antitoxin",
                     "wt_seq": final_config.wt_sequence
-                }
+                },
+                overwrite=True
             )
             .delayed_then(
                 simplify_mutations,
@@ -219,10 +227,17 @@ def create_antitoxin_pard3_cleaner(data_path: Union[str, Path], config: Optional
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
+                format_mutations=True,
                 mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
+                cache_results=True,
                 offset=0,
                 exclude_patterns="WT",
-                num_workers=final_config.validate_mut_workers
+                num_workers=final_config.validate_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 average_labels_by_name,
@@ -230,7 +245,8 @@ def create_antitoxin_pard3_cleaner(data_path: Union[str, Path], config: Optional
                     "name",
                     final_config.column_mapping.get("mutation", "mutation")
                 ),
-                label_columns=final_config.primary_label_column
+                label_columns=final_config.primary_label_column,
+                remove_origin_columns=True
             )
             .delayed_then(
                 subtract_labels_by_wt,
@@ -248,17 +264,31 @@ def create_antitoxin_pard3_cleaner(data_path: Union[str, Path], config: Optional
                 sequence_column="wt_seq",
                 name_column="name",
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
+                position_columns=None,
+                mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
                 offset=0,
                 sequence_type="protein",
-                num_workers=final_config.process_workers
+                num_workers=final_config.process_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
                 name_column="name",
                 mutation_column=final_config.column_mapping.get("mutation", "mutation"),
                 sequence_column="wt_seq",
+                mutated_sequence_column="mut_seq",
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -304,11 +334,11 @@ def clean_antitoxin_pard3_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         antitoxin_dataset_df, antitoxin_ref_seq = pipeline.data
-        antitoxin_dataset = MutationDataset.from_dataframe(antitoxin_dataset_df, antitoxin_ref_seq)
+        antitoxin_dataset = MutationDataset.from_dataframe(antitoxin_dataset_df, antitoxin_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned antitoxin dataset: {len(antitoxin_dataset_df)} mutations from {len(antitoxin_ref_seq)} proteins")
 
