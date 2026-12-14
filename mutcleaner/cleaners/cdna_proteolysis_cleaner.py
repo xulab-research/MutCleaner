@@ -182,28 +182,42 @@ def create_cdna_proteolysis_cleaner(data_path: Union[str, Path], config: Optiona
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mut_type", "mut_type"),
+                format_mutations=True,
                 mutation_sep=":",
+                alphabet=None,
+                cache_results=True,
                 offset=1,
                 mutation_type=AminoAcidMutation,
                 exclude_patterns=["wt"],
-                num_workers=final_config.validate_mut_workers
+                num_workers=final_config.validate_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 average_labels_by_name,
@@ -211,7 +225,8 @@ def create_cdna_proteolysis_cleaner(data_path: Union[str, Path], config: Optiona
                     final_config.column_mapping.get("WT_name", "WT_name"),
                     final_config.column_mapping.get("mut_type", "mut_type")
                 ),
-                label_columns=final_config.label_columns
+                label_columns=final_config.label_columns,
+                remove_origin_columns=True
             )
             .delayed_then(
                 validate_wt_sequence,
@@ -224,15 +239,22 @@ def create_cdna_proteolysis_cleaner(data_path: Union[str, Path], config: Optiona
             .delayed_then(
                 replace_in_column,
                 name_column=final_config.column_mapping.get("WT_name", "WT_name"),
-                old=".pdb"
+                old=".pdb",
+                new=""
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
                 name_column=final_config.column_mapping.get("WT_name", "WT_name"),
                 mutation_column=final_config.column_mapping.get("mut_type", "mut_type"),
+                sequence_column=None,
                 mutated_sequence_column=final_config.column_mapping.get("aa_seq", "aa_seq"),
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -278,11 +300,11 @@ def clean_cdna_proteolysis_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         cdna_proteolysis_dataset_df, cdna_proteolysis_ref_seq = pipeline.data
-        cdna_proteolysis_dataset = MutationDataset.from_dataframe(cdna_proteolysis_dataset_df, cdna_proteolysis_ref_seq)
+        cdna_proteolysis_dataset = MutationDataset.from_dataframe(cdna_proteolysis_dataset_df, cdna_proteolysis_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned cDNAProteolysis dataset:{len(cdna_proteolysis_dataset_df)} mutations from {len(cdna_proteolysis_ref_seq)} proteins")
 
