@@ -234,16 +234,22 @@ def create_human_domainome_sup2_cleaner(data_path: Union[str, Path], config: Opt
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
                 filters=final_config.filters,
+                exclude_patterns=None,
                 drop_na_columns=final_config.drop_na_columns
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 generate_mutation_strings,
@@ -256,8 +262,16 @@ def create_human_domainome_sup2_cleaner(data_path: Union[str, Path], config: Opt
                 validate_mutations,
                 mutation_column="mut_info",
                 format_mutations=False,
+                mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
+                exclude_patterns=None,
+                cache_results=True,
                 offset=0,
-                num_workers=final_config.validation_workers
+                num_workers=final_config.validation_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 infer_wildtype_sequences,
@@ -265,16 +279,29 @@ def create_human_domainome_sup2_cleaner(data_path: Union[str, Path], config: Opt
                 mutation_column="mut_info",
                 sequence_column=final_config.column_mapping.get("aa_seq", "aa_seq"),
                 label_columns=final_config.label_columns,
+                wt_label=0.0,
+                mutation_sep=",",
+                sequence_type="protein",
                 offset=0,
-                num_workers=final_config.infer_wt_workers
+                num_workers=final_config.infer_wt_workers,
+                alphabet=None,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
                 name_column=final_config.column_mapping.get("domain_ID", "domain_ID"),
                 mutation_column="mut_info",
+                sequence_column=None,
                 mutated_sequence_column=final_config.column_mapping.get("aa_seq", "aa_seq"),
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -308,11 +335,11 @@ def clean_human_domainome_sup2_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         dataset_df, ref_sequences = pipeline.data
-        human_domainome_dataset = MutationDataset.from_dataframe(dataset_df, ref_sequences)
+        human_domainome_dataset = MutationDataset.from_dataframe(dataset_df, ref_sequences, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned HumanDomainome dataset: {len(dataset_df)} mutations from {len(ref_sequences)} proteins")
 
