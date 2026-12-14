@@ -211,53 +211,85 @@ def create_ctxm_cleaner(data_path: Union[str, Path], config: Optional[Union[CTXM
         pipeline = (
             pipeline.delayed_then(
                 read_dataset,
+                file_format=None,
                 sep=r"\s+"
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
-                expand_mutations
+                expand_mutations,
+                mutation_column="mut_info",
+                label_column="fitness",
+                sep=","
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 add_columns,
                 columns_to_add={
                     "name": final_config.wt_name,
                     "wt_seq": final_config.wt_sequence
-                }
+                },
+                overwrite=True
             )
             .delayed_then(
                 map_ambler_positions,
                 mapping=final_config.ambler_to_seq_mapping,
-                mutation_column=final_config.column_mapping.get("mut_info", "mut_info")
+                mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
+                sep=","
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
+                format_mutations=True,
+                mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
+                exclude_patterns=None,
+                cache_results=True,
                 offset=1,
-                num_workers=final_config.validate_mut_workers
+                num_workers=final_config.validate_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=final_config.column_mapping.get("mut_info", "mut_info"),
-                label_columns=final_config.label_columns
+                label_columns=final_config.label_columns,
+                remove_origin_columns=True
             )
             .delayed_then(
                 apply_mutations_to_sequences,
                 sequence_column="wt_seq",
                 name_column="name",
                 mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
+                position_columns=None,
+                mutation_sep=",",
+                sequence_type="protein",
+                mutation_type=None,
+                alphabet=None,
                 offset=0,
-                num_workers=final_config.process_workers
+                num_workers=final_config.process_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -265,8 +297,13 @@ def create_ctxm_cleaner(data_path: Union[str, Path], config: Optional[Union[CTXM
                 mutation_column=final_config.column_mapping.get("mut_info", "mut_info"),
                 sequence_column="wt_seq",
                 mutated_sequence_column="mut_seq",
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -312,11 +349,11 @@ def clean_ctxm_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         CTXM_dataset_df, CTXM_ref_seq = pipeline.data
-        CTXM_dataset = MutationDataset.from_dataframe(CTXM_dataset_df, CTXM_ref_seq)
+        CTXM_dataset = MutationDataset.from_dataframe(CTXM_dataset_df, CTXM_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned CTXM dataset: {len(CTXM_dataset_df)} mutations from {len(CTXM_ref_seq)} proteins")
 
