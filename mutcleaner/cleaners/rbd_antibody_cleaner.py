@@ -199,15 +199,21 @@ def create_rbd_antibody_cleaner(data_path: Union[str, Path], config: Optional[Un
         )
         .delayed_then(
             extract_and_rename_columns,
-            column_mapping=final_config.column_mapping
+            column_mapping=final_config.column_mapping,
+            required_columns=None
         )
         .delayed_then(
             convert_data_types,
-            type_conversions=final_config.type_conversions
+            type_conversions=final_config.type_conversions,
+            handle_errors="coerce",
+            optimize_memory=True,
+            use_batch_processing=False,
+            chunk_size=10000
         )
         .delayed_then(
             filter_and_clean_data,
             filters=final_config.filters,
+            exclude_patterns=None,
             drop_na_columns=final_config.drop_na_columns
         )
         .delayed_then(
@@ -225,15 +231,21 @@ def create_rbd_antibody_cleaner(data_path: Union[str, Path], config: Optional[Un
             mutation_column=mutation_column,
             format_mutations=True,
             mutation_sep=" ",
+            mutation_type=None,
+            alphabet=None,
             offset=1,
             exclude_patterns="WT",
             cache_results=False,
-            num_workers=final_config.validate_mut_workers
+            num_workers=final_config.validate_mut_workers,
+            include_ambiguous=False,
+            include_sec_pyl=False,
+            reject_redundant=True
         )
         .delayed_then(
             average_labels_by_name,
             name_columns=[reference_name_column, antibody_name_column, mutation_column],
-            label_columns=final_config.label_columns
+            label_columns=final_config.label_columns,
+            remove_origin_columns=True
         )
         # `group_name` is solely an internal WT-subtraction key used for multiple references and antibodies.
         # For the current antibody tables one file is usually one reference,
@@ -243,7 +255,12 @@ def create_rbd_antibody_cleaner(data_path: Union[str, Path], config: Optional[Un
             merge_columns,
             columns_to_merge=[reference_name_column, antibody_name_column],
             new_column_name="group_name",
-            separator="_"
+            separator="_",
+            drop_original=False,
+            na_rep=None,
+            prefix=None,
+            suffix=None,
+            custom_formatter=None
         )
         .delayed_then(
             subtract_labels_by_wt,
@@ -268,10 +285,17 @@ def create_rbd_antibody_cleaner(data_path: Union[str, Path], config: Optional[Un
             sequence_column="sequence",
             name_column="group_name",
             mutation_column=mutation_column,
+            position_columns=None,
             mutation_sep=",",
+            mutation_type=None,
+            alphabet=None,
             offset=0,
             sequence_type="protein",
-            num_workers=final_config.process_workers
+            num_workers=final_config.process_workers,
+            include_ambiguous=False,
+            include_sec_pyl=False,
+            reject_redundant=True,
+            mutated_sequence_column="mut_seq"
         )
         .delayed_then(
             convert_to_mutation_dataset_format,
@@ -279,8 +303,13 @@ def create_rbd_antibody_cleaner(data_path: Union[str, Path], config: Optional[Un
             mutation_column=mutation_column,
             sequence_column="sequence",
             mutated_sequence_column="mut_seq",
+            sequence_type="protein",
             label_column=final_config.primary_label_column,
-            offset=0
+            mutation_set_prefix="set",
+            additional_metadata=None,
+            offset=0,
+            include_ambiguous=False,
+            include_sec_pyl=False
         )
     )
 
@@ -292,9 +321,9 @@ def clean_rbd_antibody_dataset(
 ) -> Tuple[Pipeline, MutationDataset]:
     """Execute the RBD antibody cleaning pipeline."""
 
-    pipeline.execute()
+    pipeline.execute(steps=None)
     dataset_df, reference_sequences = pipeline.data
-    dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences)
+    dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences, name=None, specific_mutation_type=None)
     logger.info(
         "Successfully cleaned RBD antibody dataset: %s mutation sets from %s references",
         len(dataset.mutation_sets),
