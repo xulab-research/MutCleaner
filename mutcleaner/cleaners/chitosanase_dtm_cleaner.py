@@ -135,11 +135,17 @@ def create_chitosanase_dtm_cleaner(data_path: Union[str, Path], config: Optional
             )
             .delayed_then(
                 filter_and_clean_data,
+                filters=None,
+                exclude_patterns=None,
                 drop_na_columns=["Tm"]
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions={"Tm": np.float32}
+                type_conversions={"Tm": np.float32},
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 extract_and_rename_columns,
@@ -147,11 +153,13 @@ def create_chitosanase_dtm_cleaner(data_path: Union[str, Path], config: Optional
                     "aa_mut": mutation_column,
                     "Tm": label_column,
                     "wt_seq": sequence_column
-                }
+                },
+                required_columns=None
             )
             .delayed_then(
                 add_columns,
-                columns_to_add=final_config.columns_to_add
+                columns_to_add=final_config.columns_to_add,
+                overwrite=True
             )
             .delayed_then(
                 subtract_labels_by_wt,
@@ -167,10 +175,19 @@ def create_chitosanase_dtm_cleaner(data_path: Union[str, Path], config: Optional
             .delayed_then(
                 apply_mutations_to_sequences,
                 sequence_column=sequence_column,
+                name_column="name",
                 mutation_column=mutation_column,
+                position_columns=None,
+                mutation_sep=",",
                 sequence_type="protein",
+                mutation_type=None,
+                alphabet=None,
                 offset=1,
-                num_workers=final_config.infer_mut_workers
+                num_workers=final_config.infer_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -178,8 +195,13 @@ def create_chitosanase_dtm_cleaner(data_path: Union[str, Path], config: Optional
                 mutation_column=mutation_column,
                 sequence_column=sequence_column,
                 mutated_sequence_column="mut_seq",
+                sequence_type="protein",
                 label_column=label_column,
-                offset=1
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=1,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
         return pipeline
@@ -216,10 +238,10 @@ def clean_chitosanase_dtm_dataset(
     >>> pipeline, dataset = clean_chitosanase_dtm_dataset(pipeline)
     """
     try:
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         formatted_df, ref_dict = pipeline.data
-        chitosanase_dataset = MutationDataset.from_dataframe(formatted_df, reference_sequences=ref_dict)
+        chitosanase_dataset = MutationDataset.from_dataframe(formatted_df, reference_sequences=ref_dict, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned Chitosanase_dtm dataset: {len(formatted_df)} mutations from {len(ref_dict)} proteins")
         return pipeline, chitosanase_dataset
