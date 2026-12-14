@@ -221,22 +221,37 @@ def create_proteingym_dms_substitutions_cleaner(data_path: Union[str, Path], con
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mutant", "mutant"),
+                format_mutations=True,
                 mutation_sep=":",
+                mutation_type=None,
+                alphabet=None,
+                exclude_patterns=None,
+                cache_results=True,
                 offset=1,
-                num_workers=final_config.validation_workers
+                num_workers=final_config.validation_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 infer_wildtype_sequences,
@@ -244,17 +259,29 @@ def create_proteingym_dms_substitutions_cleaner(data_path: Union[str, Path], con
                 mutation_column=final_config.column_mapping.get("mutant", "mutant"),
                 sequence_column=final_config.column_mapping.get("mutated_sequence", "mutated_sequence"),
                 label_columns=final_config.label_columns,
+                wt_label=0.0,
                 mutation_sep=",",
+                sequence_type="protein",
                 offset=0,
-                num_workers=final_config.infer_wt_workers
+                num_workers=final_config.infer_wt_workers,
+                alphabet=None,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
                 name_column=final_config.column_mapping.get("name", "name"),
                 mutation_column=final_config.column_mapping.get("mutant", "mutant"),
+                sequence_column=None,
                 mutated_sequence_column=final_config.column_mapping.get("mutated_sequence", "mutated_sequence"),
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -283,7 +310,7 @@ def clean_proteingym_dms_substitutions_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         (
@@ -293,6 +320,8 @@ def clean_proteingym_dms_substitutions_dataset(
         proteingym_dms_substitutions_dataset = MutationDataset.from_dataframe(
             proteingym_dms_substitutions_dataset_df,
             proteingym_dms_substitutions_ref_seq,
+            name=None,
+            specific_mutation_type=None
         )
 
         reference_metadata = pipeline.artifacts.get("read_proteingym_dms_substitutions_data.reference_metadata")
