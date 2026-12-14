@@ -175,46 +175,67 @@ def create_codon_dms_substitutions_cleaner(data_path: Union[str, Path], config: 
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column="mut_info",
+                format_mutations=True,
                 mutation_sep=final_config.mutation_sep,
+                exclude_patterns=None,
+                cache_results=True,
                 offset=final_config.offset,
                 mutation_type=CodonMutation,
-                alphabet=DNAAlphabet(),
-                num_workers=final_config.validate_mut_workers
+                alphabet=DNAAlphabet(include_ambiguous=False),
+                num_workers=final_config.validate_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 filter_stop_codon_mutations,
                 mutation_column="mut_info",
                 mutation_sep=",",
                 offset=0,
-                alphabet=DNAAlphabet()
+                alphabet=DNAAlphabet(include_ambiguous=False)
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=("name", "mut_info"),
-                label_columns=final_config.label_columns
+                label_columns=final_config.label_columns,
+                remove_origin_columns=True
             )
             .delayed_then(
                 apply_mutations_to_sequences,
+                name_column="name",
                 mutation_column="mut_info",
                 sequence_column="wt_seq",
+                position_columns=None,
+                mutation_sep=",",
                 sequence_type="dna",
                 offset=0,
                 mutation_type=CodonMutation,
-                alphabet=DNAAlphabet(),
-                num_workers=final_config.process_workers
+                alphabet=DNAAlphabet(include_ambiguous=False),
+                num_workers=final_config.process_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -224,7 +245,11 @@ def create_codon_dms_substitutions_cleaner(data_path: Union[str, Path], config: 
                 mutated_sequence_column="mut_seq",
                 sequence_type="dna",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -252,10 +277,10 @@ def clean_codon_dms_substitutions_dataset(
         Executed pipeline and cleaned mutation dataset.
     """
     try:
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         dataset_df, reference_sequences = pipeline.data
-        dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences)
+        dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences, name=None, specific_mutation_type=None)
 
         reference_metadata = pipeline.artifacts["read_codon_dms_substitutions_dataset.reference_metadata"]
         if not reference_metadata.empty:
