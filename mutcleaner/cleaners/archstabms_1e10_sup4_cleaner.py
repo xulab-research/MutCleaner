@@ -164,19 +164,27 @@ def create_archstabms_1e10_sup4_cleaner(data_path: Union[str, Path], config: Opt
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 compute_mutations,
@@ -186,9 +194,17 @@ def create_archstabms_1e10_sup4_cleaner(data_path: Union[str, Path], config: Opt
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
+                name_column="name",
+                mutation_column="mut_info",
+                sequence_column=None,
                 mutated_sequence_column=final_config.column_mapping.get("full_aa_seq", "full_aa_seq"),
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -238,11 +254,11 @@ def clean_archstabms_1e10_sup4_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         archstabms_1e10_dataset_df, archstabms_1e10_ref_seq = pipeline.data
-        archstabms_1e10_dataset = MutationDataset.from_dataframe(archstabms_1e10_dataset_df, archstabms_1e10_ref_seq)
+        archstabms_1e10_dataset = MutationDataset.from_dataframe(archstabms_1e10_dataset_df, archstabms_1e10_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned archstabms1e10 dataset: {len(archstabms_1e10_dataset_df)} mutations from {len(archstabms_1e10_ref_seq)} proteins")
 
