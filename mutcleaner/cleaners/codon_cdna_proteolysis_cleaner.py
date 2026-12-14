@@ -198,33 +198,49 @@ def create_codon_cdna_proteolysis_cleaner(data_path: Union[str, Path], sequence_
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=mutation_column,
+                format_mutations=True,
                 mutation_sep=",",
+                exclude_patterns=None,
+                cache_results=True,
                 offset=0,
                 mutation_type=CodonMutation,
-                alphabet=DNAAlphabet(),
-                num_workers=final_config.validate_mut_workers
+                alphabet=DNAAlphabet(include_ambiguous=False),
+                num_workers=final_config.validate_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 add_sequences_to_dataset,
                 name_column=name_column,
-                sequence_source=final_config.sequence_source
+                sequence_source=final_config.sequence_source,
+                sequence_column="sequence",
+                header_parser=None
             )
             .delayed_then(
                 average_labels_by_name,
@@ -232,17 +248,25 @@ def create_codon_cdna_proteolysis_cleaner(data_path: Union[str, Path], sequence_
                     mutation_column,
                     name_column
                 ),
-                label_columns=final_config.label_columns
+                label_columns=final_config.label_columns,
+                remove_origin_columns=True
             )
             .delayed_then(
                 apply_mutations_to_sequences,
+                name_column="name",
                 mutation_column=mutation_column,
                 sequence_column="sequence",
+                position_columns=None,
+                mutation_sep=",",
                 sequence_type="dna",
                 offset=0,
                 mutation_type=CodonMutation,
-                alphabet=DNAAlphabet(),
-                num_workers=final_config.process_workers
+                alphabet=DNAAlphabet(include_ambiguous=False),
+                num_workers=final_config.process_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -252,7 +276,11 @@ def create_codon_cdna_proteolysis_cleaner(data_path: Union[str, Path], sequence_
                 mutated_sequence_column="mut_seq",
                 sequence_type="dna",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -298,11 +326,11 @@ def clean_codon_cdna_proteolysis_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         cdna_proteolysis_dataset_df, cdna_proteolysis_ref_seq = pipeline.data
-        cdna_proteolysis_dataset = MutationDataset.from_dataframe(cdna_proteolysis_dataset_df, cdna_proteolysis_ref_seq)
+        cdna_proteolysis_dataset = MutationDataset.from_dataframe(cdna_proteolysis_dataset_df, cdna_proteolysis_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned cDNAProteolysis dataset:{len(cdna_proteolysis_dataset_df)} mutations from {len(cdna_proteolysis_ref_seq)} proteins")
 
