@@ -185,7 +185,7 @@ def create_ddg_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[D
     try:
         # Detect label columns
         suffix = Path(data_path).suffix.lstrip(".").lower()
-        header_df = read_dataset(data_path) if suffix == "parquet" else read_dataset(data_path, nrows=0)
+        header_df = read_dataset(data_path, file_format=None) if suffix == "parquet" else read_dataset(data_path, file_format=None, nrows=0)
         colnames = header_df.columns
         if "dTm" in colnames:
             label_col = "dTm"
@@ -205,11 +205,13 @@ def create_ddg_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[D
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 split_columns,
@@ -217,24 +219,41 @@ def create_ddg_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[D
                 new_column_names=["__rcsb", "__accession", "__chain", "__other"],
                 separator="_",
                 max_splits=3,
-                drop_original=True
+                drop_original=True,
+                fill_value="NaN",
+                strip_whitespace=True,
+                regex=False,
+                custom_splitter=None
             )
             .delayed_then(
                 merge_columns,
                 columns_to_merge=["__rcsb", "__accession", "__chain"],
                 new_column_name=final_config.column_mapping.get("name", "name"),
                 separator="_",
-                drop_original=True
+                drop_original=True,
+                na_rep=None,
+                prefix=None,
+                suffix=None,
+                custom_formatter=None
             )
             .delayed_then(
                 infer_mutations_from_sequences,
                 wt_sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mut_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
-                num_workers=final_config.infer_mut_workers
+                mutation_sep=",",
+                sequence_type="protein",
+                num_workers=final_config.infer_mut_workers,
+                alphabet=None,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 aggregate_labels_by_name,
@@ -245,7 +264,9 @@ def create_ddg_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[D
                 label_columns=final_config.label_columns,
                 remove_origin_columns=True,
                 strategy=final_config.aggregation_strategy,
-                nearest_by=final_config.nearest_by
+                nearest_by=final_config.nearest_by,
+                nearest_weights=None,
+                output_suffix=None
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -253,8 +274,13 @@ def create_ddg_dtm_cleaner(data_path: Union[str, Path], config: Optional[Union[D
                 mutation_column="inferred_mutations",
                 sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mutated_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -301,11 +327,11 @@ def clean_ddg_dtm_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         ddg_dtm_dataset_df, ddg_dtm_ref_seq = pipeline.data
-        ddg_dtm_dataset = MutationDataset.from_dataframe(ddg_dtm_dataset_df, ddg_dtm_ref_seq)
+        ddg_dtm_dataset = MutationDataset.from_dataframe(ddg_dtm_dataset_df, ddg_dtm_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned ddG-dTm dataset: {len(ddg_dtm_dataset_df)} mutations from {len(ddg_dtm_ref_seq)} proteins")
 
