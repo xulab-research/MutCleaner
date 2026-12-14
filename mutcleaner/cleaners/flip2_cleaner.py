@@ -133,7 +133,8 @@ def create_flip2_cleaner(data_path: str | Path, metadata_path: str | Path, confi
         )
         .delayed_then(
             extract_and_rename_columns,
-            column_mapping=final_config.column_mapping
+            column_mapping=final_config.column_mapping,
+            required_columns=None
         )
         .delayed_then(
             filter_and_clean_data,
@@ -153,12 +154,19 @@ def create_flip2_cleaner(data_path: str | Path, metadata_path: str | Path, confi
             add_sequences_to_dataset,
             sequence_source=final_config.sequence_source,
             name_column=final_config.column_mapping.get("name", "name"),
-            sequence_column="wt_sequence"
+            sequence_column="wt_sequence",
+            header_parser=None
         )
         .delayed_then(
             infer_mutations_from_sequences,
             wt_sequence_column="wt_sequence",
-            mut_sequence_column=final_config.column_mapping.get("sequence", "sequence")
+            mut_sequence_column=final_config.column_mapping.get("sequence", "sequence"),
+            mutation_sep=",",
+            sequence_type="protein",
+            num_workers=4,
+            alphabet=None,
+            include_ambiguous=False,
+            include_sec_pyl=False
         )
         .delayed_then(
             subtract_labels_by_wt,
@@ -210,7 +218,7 @@ def clean_flip2_dataset(pipeline: Pipeline) -> tuple[Pipeline, MutationDataset]:
 
     # Extract results
     mutations, references = pipeline.data
-    dataset = MutationDataset.from_dataframe(mutations, references, name="FLIP2")
+    dataset = MutationDataset.from_dataframe(mutations, references, name="FLIP2", specific_mutation_type=None)
 
     # Add metadata
     assay_metadata = pipeline.get_artifact("read_flip2_data.reference_metadata").set_index("name").to_dict(orient="index")
