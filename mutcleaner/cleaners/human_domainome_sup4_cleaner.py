@@ -246,10 +246,13 @@ def create_human_domainome_sup4_cleaner(data_path: Union[str, Path], sequence_so
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
+                filters=None,
+                exclude_patterns=None,
                 drop_na_columns=final_config.drop_na_columns
             )
             .delayed_then(
@@ -257,7 +260,11 @@ def create_human_domainome_sup4_cleaner(data_path: Union[str, Path], sequence_so
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 merge_columns,
@@ -266,12 +273,20 @@ def create_human_domainome_sup4_cleaner(data_path: Union[str, Path], sequence_so
                     "start_pos",
                     "end_pos"
                 ],
-                new_column_name="protein_mut_id"
+                new_column_name="protein_mut_id",
+                separator="_",
+                drop_original=False,
+                na_rep=None,
+                prefix=None,
+                suffix=None,
+                custom_formatter=None
             )
             .delayed_then(
                 add_sequences_to_dataset,
                 sequence_source=final_config.sequence_source,
-                name_column=final_config.column_mapping.get("uniprot_ID", "uniprot_ID")
+                name_column=final_config.column_mapping.get("uniprot_ID", "uniprot_ID"),
+                sequence_column="sequence",
+                header_parser=None
             )
             .delayed_then(
                 extract_domain_sequences,
@@ -285,18 +300,31 @@ def create_human_domainome_sup4_cleaner(data_path: Union[str, Path], sequence_so
                 sequence_column="sequence",
                 name_column=final_config.column_mapping.get("uniprot_ID", "uniprot_ID"),
                 mutation_column="mut_info",
+                position_columns=None,
                 mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
                 offset=0,
                 sequence_type="protein",
-                num_workers=final_config.process_workers
+                num_workers=final_config.process_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
                 name_column="protein_mut_id",
                 mutation_column="mut_info",
                 sequence_column="sequence",
+                mutated_sequence_column="mut_seq",
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0  # After process_domain_positions, positions are 0-based
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,  # After process_domain_positions, positions are 0-based
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -330,11 +358,11 @@ def clean_human_domainome_sup4_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         dataset_df, ref_sequences = pipeline.data
-        human_domainome_dataset = MutationDataset.from_dataframe(dataset_df, ref_sequences)
+        human_domainome_dataset = MutationDataset.from_dataframe(dataset_df, ref_sequences, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned HumanDomainome dataset: " f"{len(dataset_df)} mutations from {len(ref_sequences)} proteins")
 
