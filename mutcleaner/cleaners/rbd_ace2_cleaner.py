@@ -223,14 +223,21 @@ def create_rbd_ace2_cleaner(data_path: Union[str, Path], config: Optional[Union[
         )
         .delayed_then(
             extract_and_rename_columns,
-            column_mapping=final_config.column_mapping
+            column_mapping=final_config.column_mapping,
+            required_columns=None
         )
         .delayed_then(
             convert_data_types,
-            type_conversions=final_config.type_conversions
+            type_conversions=final_config.type_conversions,
+            handle_errors="coerce",
+            optimize_memory=True,
+            use_batch_processing=False,
+            chunk_size=10000
         )
         .delayed_then(
             filter_and_clean_data,
+            filters=None,
+            exclude_patterns=None,
             drop_na_columns=final_config.drop_na_columns
         )
         .delayed_then(
@@ -248,15 +255,21 @@ def create_rbd_ace2_cleaner(data_path: Union[str, Path], config: Optional[Union[
             mutation_column=mutation_column,
             format_mutations=True,
             mutation_sep=" ",
+            mutation_type=None,
+            alphabet=None,
             offset=1,
             exclude_patterns="WT",
             cache_results=False,
-            num_workers=final_config.validate_mut_workers
+            num_workers=final_config.validate_mut_workers,
+            include_ambiguous=False,
+            include_sec_pyl=False,
+            reject_redundant=True
         )
         .delayed_then(
             average_labels_by_name,
             name_columns=[target_name_column, mutation_column],
-            label_columns=final_config.label_columns
+            label_columns=final_config.label_columns,
+            remove_origin_columns=True
         )
         .delayed_then(
             subtract_labels_by_wt,
@@ -273,17 +286,25 @@ def create_rbd_ace2_cleaner(data_path: Union[str, Path], config: Optional[Union[
             add_reference_sequences_by_target,
             reference_sequences=final_config.reference_sequences,
             name_column=target_name_column,
-            sequence_column="sequence"
+            sequence_column="sequence",
+            fallback_reference_sequence=None
         )
         .delayed_then(
             apply_mutations_to_sequences,
             sequence_column="sequence",
             name_column=target_name_column,
             mutation_column=mutation_column,
+            position_columns=None,
             mutation_sep=",",
+            mutation_type=None,
+            alphabet=None,
             offset=0,
             sequence_type="protein",
-            num_workers=final_config.process_workers
+            num_workers=final_config.process_workers,
+            include_ambiguous=False,
+            include_sec_pyl=False,
+            reject_redundant=True,
+            mutated_sequence_column="mut_seq"
         )
         .delayed_then(
             convert_to_mutation_dataset_format,
@@ -291,8 +312,13 @@ def create_rbd_ace2_cleaner(data_path: Union[str, Path], config: Optional[Union[
             mutation_column=mutation_column,
             sequence_column="sequence",
             mutated_sequence_column="mut_seq",
+            sequence_type="protein",
             label_column=final_config.primary_label_column,
-            offset=0
+            mutation_set_prefix="set",
+            additional_metadata=None,
+            offset=0,
+            include_ambiguous=False,
+            include_sec_pyl=False
         )
     )
 
@@ -315,9 +341,9 @@ def clean_rbd_ace2_dataset(
         Executed pipeline and cleaned mutation dataset.
     """
 
-    pipeline.execute()
+    pipeline.execute(steps=None)
     dataset_df, reference_sequences = pipeline.data
-    dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences)
+    dataset = MutationDataset.from_dataframe(dataset_df, reference_sequences, name=None, specific_mutation_type=None)
     logger.info(
         "Successfully cleaned RBD ACE2 dataset: %s mutations from %s references",
         len(dataset_df),
