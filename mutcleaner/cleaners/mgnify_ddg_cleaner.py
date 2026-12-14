@@ -153,21 +153,32 @@ def create_mgnify_ddg_cleaner(data_path: Union[str, Path], config: Optional[Unio
         pipeline = create_pipeline(data_path, final_config.pipeline_name)
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 infer_mutations_from_sequences,
                 wt_sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mut_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
-                num_workers=final_config.infer_mut_workers
+                mutation_sep=",",
+                sequence_type="protein",
+                num_workers=final_config.infer_mut_workers,
+                alphabet=None,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 aggregate_labels_by_name,
@@ -178,7 +189,9 @@ def create_mgnify_ddg_cleaner(data_path: Union[str, Path], config: Optional[Unio
                 label_columns=final_config.label_columns,
                 remove_origin_columns=True,
                 strategy=final_config.aggregation_strategy,
-                nearest_by=final_config.nearest_by
+                nearest_by=final_config.nearest_by,
+                nearest_weights=None,
+                output_suffix=None
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -186,8 +199,13 @@ def create_mgnify_ddg_cleaner(data_path: Union[str, Path], config: Optional[Unio
                 mutation_column="inferred_mutations",
                 sequence_column=final_config.column_mapping.get("wt_seq", "wt_seq"),
                 mutated_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -217,10 +235,10 @@ def clean_mgnify_ddg_dataset(
           wt.fasta, and metadata.json.
     """
     try:
-        pipeline.execute()
+        pipeline.execute(steps=None)
         formatted_df, ref_dict = pipeline.data
 
-        mgnify_dataset = MutationDataset.from_dataframe(formatted_df, reference_sequences=ref_dict)
+        mgnify_dataset = MutationDataset.from_dataframe(formatted_df, reference_sequences=ref_dict, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully executed MGnify-ddG pipeline: {len(formatted_df)} mutations across {len(ref_dict)} unique proteins.")
 
