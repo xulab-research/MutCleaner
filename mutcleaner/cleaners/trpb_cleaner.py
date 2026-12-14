@@ -213,7 +213,8 @@ def create_trpb_cleaner(data_path: Union[str, Path], config: Optional[Union[TrpB
 
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 standardize_trpb_mutation_dataset,
@@ -221,31 +222,48 @@ def create_trpb_cleaner(data_path: Union[str, Path], config: Optional[Union[TrpB
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 add_columns,
-                columns_to_add={"name": "TrpB", "wt_seq": final_config.wt_sequence}
+                columns_to_add={"name": "TrpB", "wt_seq": final_config.wt_sequence},
+                overwrite=True
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column=final_config.column_mapping.get("mutation_name", "mutation_name"),
+                format_mutations=True,
+                mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
+                cache_results=True,
                 offset=0,
                 num_workers=final_config.num_workers,
-                exclude_patterns=["WT"]
+                exclude_patterns=["WT"],
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns=final_config.column_mapping.get("mutation_name", "mutation_name"),
-                label_columns=final_config.label_columns
+                label_columns=final_config.label_columns,
+                remove_origin_columns=True
             )
             .delayed_then(
                 subtract_labels_by_wt,
@@ -261,9 +279,19 @@ def create_trpb_cleaner(data_path: Union[str, Path], config: Optional[Union[TrpB
             .delayed_then(
                 apply_mutations_to_sequences,
                 sequence_column="wt_seq",
+                name_column="name",
                 mutation_column=final_config.column_mapping.get("mutation_name", "mutation_name"),
+                position_columns=None,
+                mutation_sep=",",
+                sequence_type="protein",
+                mutation_type=None,
+                alphabet=None,
                 offset=0,
-                num_workers=final_config.num_workers
+                num_workers=final_config.num_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -271,8 +299,13 @@ def create_trpb_cleaner(data_path: Union[str, Path], config: Optional[Union[TrpB
                 mutation_column=final_config.column_mapping.get("mutation_name", "mutation_name"),
                 sequence_column="wt_seq",
                 mutated_sequence_column="mut_seq",
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -298,10 +331,10 @@ def clean_trpb_dataset(pipeline: Pipeline) -> Tuple[Pipeline, MutationDataset]:
         - MutationDataset: The cleaned TrpB dataset.
     """
     try:
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         trpb_dataset_df, trpb_ref_seq = pipeline.data
-        trpb_dataset = MutationDataset.from_dataframe(trpb_dataset_df, trpb_ref_seq)
+        trpb_dataset = MutationDataset.from_dataframe(trpb_dataset_df, trpb_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned TrpB dataset: {len(trpb_dataset_df)} mutations from {len(trpb_ref_seq)} proteins")
 
