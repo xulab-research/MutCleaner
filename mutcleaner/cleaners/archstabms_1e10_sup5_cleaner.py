@@ -184,52 +184,92 @@ def create_archstabms_1e10_sup5_cleaner(data_path: Union[str, Path], config: Opt
         # Add cleaning steps
         pipeline = (
             pipeline.delayed_then(
-                read_dataset
+                read_dataset,
+                file_format=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 add_wild_type_sequences_by_library,
-                library_sequences=final_config.library_sequences
+                library_sequences=final_config.library_sequences,
+                library_column="library",
+                sequence_column="wt_sequence"
             )
             .delayed_then(
                 merge_columns,
                 columns_to_merge=["library", "trait_name"],
                 new_column_name="name",
-                drop_original=True
+                separator="_",
+                drop_original=True,
+                na_rep=None,
+                prefix=None,
+                suffix=None,
+                custom_formatter=None
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 validate_mutations,
+                mutation_column="mut_info",
+                format_mutations=True,
                 mutation_sep="_",
-                offset=1
+                mutation_type=None,
+                alphabet=None,
+                exclude_patterns=None,
+                cache_results=True,
+                num_workers=4,
+                offset=1,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 remap_mutation_positions_by_name,
                 position_offsets={"4_Folding": 3},
+                position_maps=None,
                 name_column=final_config.column_mapping.get("name", "name"),
-                mutation_column=final_config.column_mapping.get("id_ref", "id_ref")
+                mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
+                mutation_separator=",",
+                strict=True
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 convert_pairwise_couplings_to_ddg,
                 group_columns=[final_config.column_mapping.get("name", "name")],
                 mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
-                label_column=final_config.column_mapping.get("mean_kcal/mol", "mean_kcal/mol")
+                label_column=final_config.column_mapping.get("mean_kcal/mol", "mean_kcal/mol"),
+                mutation_separator=","
             )
             .delayed_then(
                 apply_mutations_to_sequences,
+                name_column="name",
                 mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
                 sequence_column="wt_sequence",
-                offset=0
+                position_columns=None,
+                mutation_sep=",",
+                sequence_type="protein",
+                mutation_type=None,
+                alphabet=None,
+                num_workers=4,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
@@ -237,8 +277,13 @@ def create_archstabms_1e10_sup5_cleaner(data_path: Union[str, Path], config: Opt
                 mutation_column=final_config.column_mapping.get("id_ref", "id_ref"),
                 sequence_column=final_config.column_mapping.get("wt_sequence", "wt_sequence"),
                 mutated_sequence_column=final_config.column_mapping.get("mut_seq", "mut_seq"),
+                sequence_type="protein",
                 label_column=final_config.column_mapping.get("mean_kcal/mol", "mean_kcal/mol"),
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -287,11 +332,11 @@ def clean_archstabms_1e10_sup5_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         archstabms_1e10_dataset_df, archstabms_1e10_ref_seq = pipeline.data
-        archstabms_1e10_dataset = MutationDataset.from_dataframe(archstabms_1e10_dataset_df, archstabms_1e10_ref_seq)
+        archstabms_1e10_dataset = MutationDataset.from_dataframe(archstabms_1e10_dataset_df, archstabms_1e10_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned archstabms1e10 dataset: {len(archstabms_1e10_dataset_df)} mutations from {len(archstabms_1e10_ref_seq)} proteins")
 
