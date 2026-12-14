@@ -186,53 +186,90 @@ def create_protein_human_myoglobin_cleaner(data_path: Union[str, Path], config: 
             )
             .delayed_then(
                 extract_and_rename_columns,
-                column_mapping=final_config.column_mapping
+                column_mapping=final_config.column_mapping,
+                required_columns=None
             )
             .delayed_then(
                 filter_and_clean_data,
-                filters=final_config.filters
+                filters=final_config.filters,
+                exclude_patterns=None,
+                drop_na_columns=None
             )
             .delayed_then(
                 convert_data_types,
-                type_conversions=final_config.type_conversions
+                type_conversions=final_config.type_conversions,
+                handle_errors="coerce",
+                optimize_memory=True,
+                use_batch_processing=False,
+                chunk_size=10000
             )
             .delayed_then(
                 add_columns,
                 columns_to_add={
                     "name": "hMb",
                     "wt_seq": final_config.wt_sequence
-                }
+                },
+                overwrite=True
             )
             .delayed_then(
                 convert_codon_to_amino_acid,
                 codon_column="codon_mutations",
                 amino_acid_column="mut_info",
+                seq_type="DNA",
+                strict=True,
                 drop_codon_column=True
             )
             .delayed_then(
                 validate_mutations,
                 mutation_column="mut_info",
+                format_mutations=True,
+                mutation_sep=",",
+                mutation_type=None,
+                alphabet=None,
+                exclude_patterns=None,
+                cache_results=True,
                 offset=1,
-                num_workers=final_config.validate_mut_workers
+                num_workers=final_config.validate_mut_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True
             )
             .delayed_then(
                 apply_mutations_to_sequences,
                 sequence_column="wt_seq",
+                name_column="name",
+                mutation_column="mut_info",
+                position_columns=None,
+                mutation_sep=",",
+                sequence_type="protein",
+                mutation_type=None,
+                alphabet=None,
                 offset=0,
-                num_workers=final_config.process_workers
+                num_workers=final_config.process_workers,
+                include_ambiguous=False,
+                include_sec_pyl=False,
+                reject_redundant=True,
+                mutated_sequence_column="mut_seq"
             )
             .delayed_then(
                 average_labels_by_name,
                 name_columns="mut_info",
-                label_columns=final_config.primary_label_column
+                label_columns=final_config.primary_label_column,
+                remove_origin_columns=True
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
                 name_column="name",
                 mutation_column="mut_info",
                 sequence_column="wt_seq",
+                mutated_sequence_column="mut_seq",
+                sequence_type="protein",
                 label_column=final_config.primary_label_column,
-                offset=0
+                mutation_set_prefix="set",
+                additional_metadata=None,
+                offset=0,
+                include_ambiguous=False,
+                include_sec_pyl=False
             )
         )
 
@@ -278,11 +315,11 @@ def clean_protein_human_myoglobin_dataset(
     """
     try:
         # Run pipeline
-        pipeline.execute()
+        pipeline.execute(steps=None)
 
         # Extract results
         human_myoglobin_dataset_df, human_myoglobin_ref_seq = pipeline.data
-        human_myoglobin_dataset = MutationDataset.from_dataframe(human_myoglobin_dataset_df, human_myoglobin_ref_seq)
+        human_myoglobin_dataset = MutationDataset.from_dataframe(human_myoglobin_dataset_df, human_myoglobin_ref_seq, name=None, specific_mutation_type=None)
 
         logger.info(f"Successfully cleaned human myoglobin dataset: {len(human_myoglobin_dataset_df)} mutations from {len(human_myoglobin_ref_seq)} proteins")
 
