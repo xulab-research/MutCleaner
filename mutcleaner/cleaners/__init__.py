@@ -20,7 +20,11 @@ from .protein_dhfr_cleaner import (
     create_protein_dhfr_cleaner,
     clean_protein_dhfr_dataset,
 )
-from .hydro_cleaner import HydroCleanerConfig, clean_hydro_dataset, create_hydro_cleaner
+from .hydro_cleaner import (
+    HydroCleanerConfig,
+    clean_hydro_dataset,
+    create_hydro_cleaner,
+)
 from .human_domainome_sup2_cleaner import (
     HumanDomainomeSup2CleanerConfig,
     clean_human_domainome_sup2_dataset,
