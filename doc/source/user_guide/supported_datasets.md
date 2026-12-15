@@ -153,7 +153,7 @@ See {py:class}`mutcleaner.cleaners.ProteinGymCleanerConfig` for details.
 
 ### Basic Usage
 
-Place `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860), in `raw_dataset/DHFR_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner translates the 9-nucleotide saturation window, excludes stop codons and synonymous wild-type variants, and averages `m` within groups of synonymous genotypes. Each exported sequence is the full-length 159-aa chromosomal DHFR protein (UniProt `P0ABQ4` / RefSeq `NP_414590.1`) with the translated amino-acid triple placed at residues 26–28 (zero-based residue indices 25–27).
+Place `fitness_data_wt.csv` from [Zenodo](https://doi.org/10.5281/zenodo.13837982), published with [Papkou et al.](https://doi.org/10.1126/science.adh3860), in `raw_dataset/DHFR_Dataset/` and run the example from the directory containing `raw_dataset/`. The cleaner translates the 9-nucleotide saturation window and validates the amino-acid annotations of changed codons before averaging `m`. As in the hMb protein cleaner, any record containing a synonymous codon change is excluded, including mixed synonymous and nonsynonymous records. Stop codons and wild-type protein variants are also excluded. Retained records translating to the same amino-acid triple are averaged. Each exported sequence is the full-length 159-aa chromosomal DHFR protein (UniProt `P0ABQ4` / RefSeq `NP_414590.1`) with the translated amino-acid triple placed at residues 26–28 (zero-based residue indices 25–27).
 
 ```python
 from pathlib import Path

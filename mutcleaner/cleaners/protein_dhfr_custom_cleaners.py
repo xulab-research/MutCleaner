@@ -48,8 +48,17 @@ def translate_saturation_window(table: pd.DataFrame) -> pd.DataFrame:
     pd.DataFrame
         Table with an added ``aa_triple`` column holding the translated
         amino-acid triple of the DHFR residues 26 to 28 saturation window.
+        The added ``mut_info`` column records each changed codon as an
+        amino-acid substitution at a zero-based full-protein position.
+        Synonymous changes are retained for mutation validation.
     """
     sv_window = table["sv_window"].astype("string")
     codon_map = CodonTable.get_standard_table(seq_type="DNA").codon_map
     aa_triple = sv_window.str[:3].map(codon_map) + sv_window.str[3:6].map(codon_map) + sv_window.str[6:].map(codon_map)
-    return table.assign(aa_triple=aa_triple)
+    mut_info = pd.Series("", index=table.index, dtype="string")
+    for index, wt_amino_acid in enumerate(WT_TRIPLE):
+        start = index * 3
+        codon = sv_window.str[start : start + 3]
+        annotation = wt_amino_acid + str(25 + index) + aa_triple.str[index]
+        mut_info += (annotation + ",").where(codon.ne(WT_WINDOW[start : start + 3]), "")
+    return table.assign(aa_triple=aa_triple, mut_info=mut_info.str.rstrip(","))
