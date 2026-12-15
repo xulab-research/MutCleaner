@@ -19,7 +19,8 @@ from .basic_cleaners import (
     filter_and_clean_data,
     infer_mutations_from_sequences,
     merge_columns,
-    read_dataset
+    read_dataset,
+    validate_mutations
 )
 from .protein_dhfr_custom_cleaners import (
     DHFR_PROTEIN,
@@ -106,6 +107,21 @@ def create_protein_dhfr_cleaner(data_path: str | Path, config: ProteinDHFRCleane
             },
             exclude_patterns=None,
             drop_na_columns=None
+        )
+        .delayed_then(
+            validate_mutations,
+            mutation_column="mut_info",
+            format_mutations=True,
+            mutation_sep=",",
+            mutation_type=None,
+            alphabet=None,
+            exclude_patterns=None,
+            cache_results=True,
+            offset=0,
+            num_workers=config.num_workers,
+            include_ambiguous=False,
+            include_sec_pyl=False,
+            reject_redundant=True
         )
         .delayed_then(
             aggregate_labels_by_name,
