@@ -177,7 +177,7 @@ def create_flip2_cleaner(data_path: str | Path, metadata_path: str | Path, confi
             suffix="_minus_wt",
             in_place=True,
             drop_wt_row=True,
-            keep_without_wt=False
+            keep_without_wt=True
         )
         .delayed_then(
             convert_to_mutation_dataset_format,
