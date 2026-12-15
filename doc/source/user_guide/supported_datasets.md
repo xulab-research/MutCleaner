@@ -2034,3 +2034,49 @@ for background, response_element, filename, assay_slug in ASSAYS:
 ### Advanced Settings
 
 See {py:class}`mutcleaner.cleaners.DBD2017CleanerConfig` for details.
+
+## RhoMax Dataset
+
+### Basic Usage
+
+Place `data.xlsx` from [RhoMax / OpsiGen](https://github.com/dina-lab3D/OpsiGen/blob/colab/excel/data.xlsx) ([Sela et al.](https://doi.org/10.1021/acs.jcim.4c00467), compiled by [Inoue et al.](https://www.nature.com/articles/s42003-021-01878-9)) in `raw_dataset/Rho_Max_Dataset/` and run the example from the directory containing `raw_dataset/`.
+
+The cleaner reads `Name`, `Wildtype`, `Sequence`, and `lmax`, standardizes inconsistent wild-type names (`GPB BR` to `GRB BR`, `HvSR` to `HvSRI`) and the mislabeled `PoXeR` P179T entry, trims N-terminal extensions on 341-aa `GlNaR` (61 aa) and 262-aa `BR` (13 aa) sequences to match their wild-type references, reconstructs the missing `IndiR2` wild-type sequence from `IndiR2 S60P`, drops records lacking a wild-type reference, infers amino acid substitutions against each matched wild-type sequence, excludes wild-type rows, and exports zero-based mutation coordinates with maximum absorption wavelength (λmax, in nm) as the label.
+
+```python
+from pathlib import Path
+
+import mutcleaner
+
+# File settings
+dataset_filepath = Path("raw_dataset/Rho_Max_Dataset/data.xlsx")
+artifact_dir = Path("logs/Rho_Max_Dataset")
+artifact_dir.mkdir(parents=True, exist_ok=True)
+
+# Clean data
+rho_max_cleaning_pipeline = mutcleaner.cleaners.create_rho_max_cleaner(dataset_filepath, config=None)
+rho_max_cleaning_pipeline, rho_max_dataset = mutcleaner.cleaners.clean_rho_max_dataset(rho_max_cleaning_pipeline)
+
+# Save data
+rho_max_dataset.metadata.update({
+    "mutcleaner_version": mutcleaner.__version__,
+    "source_doi": "10.1038/s42003-021-01878-9",
+    "source_url": "https://www.nature.com/articles/s42003-021-01878-9",
+    "source_data_url": "https://github.com/dina-lab3D/OpsiGen/blob/colab/excel/data.xlsx",
+    "measured_property": "Activity",
+    "measurement_type": "Wavelength of maximum absorption (λmax)",
+    "label_unit": "nm",
+    "label_direction": "higher_is_more",
+    "assay": "Experimental determination of microbial rhodopsin absorption maxima, compiled from multiple studies"
+})
+rho_max_dataset.save("cleaned_dataset/cleaned_Rho_Max_Dataset", save_type="mutcleaner")
+rho_max_cleaning_pipeline.save_artifacts(artifact_dir / "artifacts.pkl", format="pickle")
+
+# Export artifacts as CSV
+for artifact_name, artifact_df in rho_max_cleaning_pipeline.artifacts.items():
+    artifact_df.to_csv(artifact_dir / f"{artifact_name}.csv", index=False)
+```
+
+### Advanced Settings
+
+See {py:class}`mutcleaner.cleaners.RhoMaxCleanerConfig` for details.
