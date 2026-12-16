@@ -1,0 +1,21 @@
+{
+  "reference_id": "PhoQ",
+  "sequence_name": null,
+  "sequence_type": "ProteinSequence",
+  "sequence_length": 486,
+  "position_unit": "residue",
+  "num_mutation_sets": 140516,
+  "total_mutations": 534399,
+  "covered_positions": 4,
+  "coverage_percentage": 0.823045267489712,
+  "num_unique_labels": 29894,
+  "has_unlabeled": false,
+  "benchmark_settings": [
+    "1M+_to_1M+",
+    "1M2M_to_3M+",
+    "lowN_1M2M_to_3M+",
+    "lowN_1M2M_to_heldout2M",
+    "all_site_mut"
+  ],
+  "dataset_name": "PhoQ"
+}
