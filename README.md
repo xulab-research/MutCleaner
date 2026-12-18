@@ -47,6 +47,10 @@ MutCleaner/
 ├── doc/                      # Documentation and build configuration
 │   ├── changelog/            # Version changelogs
 │   └── source/               # Documentation source files
+├── example/                  # New dataset integration example
+│   ├── inputs/               # Input data, reference sequence, and supporting materials
+│   ├── interaction/          # User-agent cleaning conversation
+│   └── outputs/              # Cleaned dataset and reproducible script
 ├── mutcleaner/               # MutCleaner Python package
 │   ├── cleaners/             # Reusable cleaners and dataset-specific pipelines
 │   ├── core/                 # Core data structures and processing framework
