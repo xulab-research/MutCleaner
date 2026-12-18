@@ -47,6 +47,10 @@ MutCleaner/
 ├── doc/                      # Documentation and build configuration
 │   ├── changelog/            # Version changelogs
 │   └── source/               # Documentation source files
+├── example/                  # New dataset integration example
+│   ├── inputs/               # Input data, reference sequence, and supporting materials
+│   ├── interaction/          # User-agent cleaning conversation
+│   └── outputs/              # Cleaned dataset and reproducible script
 ├── mutcleaner/               # MutCleaner Python package
 │   ├── cleaners/             # Reusable cleaners and dataset-specific pipelines
 │   ├── core/                 # Core data structures and processing framework
@@ -102,6 +106,8 @@ Reference materials, if available: [paths or links to papers, supplementary mate
 ```
 
 Each result directory includes a generated `cleaner.py`. To rerun the cleaning task, use `python path/to/cleaner.py raw.csv new_output`.
+
+See the [example](example/) for a walkthrough of integrating a new dataset with MutCleaner. It includes the input data and reference materials, a user–agent conversation showing the cleaning process and decisions, and the resulting dataset with a reproducible cleaning script.
 
 ## Supported Datasets
 
