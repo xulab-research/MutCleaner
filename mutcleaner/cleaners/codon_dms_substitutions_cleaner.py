@@ -7,22 +7,21 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
+from ..core.alphabet import DNAAlphabet
+from ..core.dataset import MutationDataset
+from ..core.mutation import CodonMutation
+from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
-    average_labels_by_name,
     apply_mutations_to_sequences,
     convert_data_types,
     convert_to_mutation_dataset_format,
     extract_and_rename_columns,
     filter_and_clean_data,
-    validate_mutations,
     filter_stop_codon_mutations,
+    validate_mutations
 )
 from .codon_dms_substitutions_custom_cleaners import read_codon_dms_substitutions_dataset
-from ..core.alphabet import DNAAlphabet
-from ..core.dataset import MutationDataset
-from ..core.mutation import CodonMutation
-from ..core.pipeline import Pipeline, create_pipeline
 
 if TYPE_CHECKING:
     from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -63,7 +62,7 @@ class CodonDMSSubstitutionsCleanerConfig(BaseCleanerConfig):
     process_workers : int
         Number of workers used for mutation application.
     label_columns : List[str]
-        Label columns to aggregate.
+        Available label columns.
     primary_label_column : str
         Primary label column used in the final dataset.
     metadata_path : str or Path, optional
@@ -213,12 +212,6 @@ def create_codon_dms_substitutions_cleaner(data_path: Union[str, Path], config: 
                 mutation_sep=",",
                 offset=0,
                 alphabet=DNAAlphabet(include_ambiguous=False)
-            )
-            .delayed_then(
-                average_labels_by_name,
-                name_columns=("name", "mut_info"),
-                label_columns=final_config.label_columns,
-                remove_origin_columns=True
             )
             .delayed_then(
                 apply_mutations_to_sequences,
