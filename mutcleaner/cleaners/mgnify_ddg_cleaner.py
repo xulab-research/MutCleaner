@@ -10,7 +10,6 @@ from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
 from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
-    aggregate_labels_by_name,
     convert_data_types,
     convert_to_mutation_dataset_format,
     extract_and_rename_columns,
@@ -19,7 +18,7 @@ from .basic_cleaners import (
 )
 
 if TYPE_CHECKING:
-    from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+    from typing import Any, Dict, List, Optional, Tuple, Union
 
 __all__ = [
     "MGnifyddGCleanerConfig",
@@ -55,10 +54,6 @@ class MGnifyddGCleanerConfig(BaseCleanerConfig):
         Data type conversion specifications. Default forces 'label' to 'float32'.
     infer_mut_workers : int
         Number of parallel workers used for mutation inference. Set to -1 to use all CPUs.
-    aggregation_strategy : Literal["mean", "first", "nearest"]
-        Strategy to aggregate labels sharing identical mutation keys. Defaults to "mean".
-    nearest_by : List[Tuple[str, float]]
-        Keep mutation by distance metrics. Unused for pure computational subsets.
     label_columns : List[str]
         List of score/label columns to process.
     primary_label_column : str
@@ -78,16 +73,10 @@ class MGnifyddGCleanerConfig(BaseCleanerConfig):
 
     infer_mut_workers: int = 16
 
-    aggregation_strategy: Literal["mean", "first", "nearest"] = "mean"
-    nearest_by: List[Tuple[str, float]] = field(default_factory=list)
-
     label_columns: List[str] = field(default_factory=lambda: ["label"])
     primary_label_column: str = "label"
 
     pipeline_name: str = "MGnify-ddG"
-
-    def __post_init__(self):
-        self.nearest_by = [(str(col), float(target)) for col, target in self.nearest_by]
 
     def validate(self) -> None:
         """
@@ -179,19 +168,6 @@ def create_mgnify_ddg_cleaner(data_path: Union[str, Path], config: Optional[Unio
                 optimize_memory=True,
                 use_batch_processing=False,
                 chunk_size=10000
-            )
-            .delayed_then(
-                aggregate_labels_by_name,
-                name_columns=[
-                    final_config.column_mapping.get("name", "name"),
-                    "inferred_mutations"
-                ],
-                label_columns=final_config.label_columns,
-                remove_origin_columns=True,
-                strategy=final_config.aggregation_strategy,
-                nearest_by=final_config.nearest_by,
-                nearest_weights=None,
-                output_suffix=None
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
