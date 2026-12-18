@@ -14,7 +14,6 @@ from .base_config import BaseCleanerConfig
 from .basic_cleaners import (
     add_columns,
     apply_mutations_to_sequences,
-    average_labels_by_name,
     convert_data_types,
     convert_to_mutation_dataset_format,
     extract_and_rename_columns,
@@ -258,12 +257,6 @@ def create_trpb_cleaner(data_path: Union[str, Path], config: Optional[Union[TrpB
                 include_ambiguous=False,
                 include_sec_pyl=False,
                 reject_redundant=True
-            )
-            .delayed_then(
-                average_labels_by_name,
-                name_columns=final_config.column_mapping.get("mutation_name", "mutation_name"),
-                label_columns=final_config.label_columns,
-                remove_origin_columns=True
             )
             .delayed_then(
                 subtract_labels_by_wt,
