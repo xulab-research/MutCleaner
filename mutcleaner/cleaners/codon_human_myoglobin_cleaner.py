@@ -1,29 +1,28 @@
 from __future__ import annotations
 
-import pandas as pd
-from typing import TYPE_CHECKING
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-import logging
+from typing import TYPE_CHECKING
 
-from .base_config import BaseCleanerConfig
-from .basic_cleaners import (
-    read_dataset,
-    extract_and_rename_columns,
-    filter_and_clean_data,
-    convert_data_types,
-    filter_stop_codon_mutations,
-    convert_to_mutation_dataset_format,
-    add_columns,
-    average_labels_by_name,
-    validate_mutations,
-    apply_mutations_to_sequences,
-)
+import pandas as pd
 
 from ..core.alphabet import DNAAlphabet
 from ..core.dataset import MutationDataset
 from ..core.mutation import CodonMutation
 from ..core.pipeline import Pipeline, create_pipeline
+from .base_config import BaseCleanerConfig
+from .basic_cleaners import (
+    add_columns,
+    apply_mutations_to_sequences,
+    convert_data_types,
+    convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    filter_stop_codon_mutations,
+    read_dataset,
+    validate_mutations
+)
 
 if TYPE_CHECKING:
     from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -251,12 +250,6 @@ def create_codon_human_myoglobin_cleaner(data_path: Union[str, Path], config: Op
                 include_sec_pyl=False,
                 reject_redundant=True,
                 mutated_sequence_column="mut_seq"
-            )
-            .delayed_then(
-                average_labels_by_name,
-                name_columns=final_config.column_mapping.get("COD", "COD"),
-                label_columns=final_config.primary_label_column,
-                remove_origin_columns=True
             )
             .delayed_then(
                 convert_to_mutation_dataset_format,
