@@ -1,31 +1,28 @@
 # mutcleaner/cleaners/antitoxin_pard3_cleaner.py
 from __future__ import annotations
 
-import pandas as pd
-from typing import TYPE_CHECKING
+import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-import logging
+from typing import TYPE_CHECKING
 
-from .base_config import BaseCleanerConfig
-from .basic_cleaners import (
-    read_dataset,
-    extract_and_rename_columns,
-    filter_and_clean_data,
-    convert_data_types,
-    convert_to_mutation_dataset_format,
-    validate_mutations,
-    add_columns,
-    apply_mutations_to_sequences,
-    average_labels_by_name,
-    subtract_labels_by_wt,
-)
-from .antitoxin_pard3_custom_cleaners import (
-    simplify_mutations,
-)
+import pandas as pd
 
 from ..core.dataset import MutationDataset
 from ..core.pipeline import Pipeline, create_pipeline
+from .antitoxin_pard3_custom_cleaners import simplify_mutations
+from .base_config import BaseCleanerConfig
+from .basic_cleaners import (
+    add_columns,
+    apply_mutations_to_sequences,
+    convert_data_types,
+    convert_to_mutation_dataset_format,
+    extract_and_rename_columns,
+    filter_and_clean_data,
+    read_dataset,
+    subtract_labels_by_wt,
+    validate_mutations
+)
 
 if TYPE_CHECKING:
     from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -238,15 +235,6 @@ def create_antitoxin_pard3_cleaner(data_path: Union[str, Path], config: Optional
                 include_ambiguous=False,
                 include_sec_pyl=False,
                 reject_redundant=True
-            )
-            .delayed_then(
-                average_labels_by_name,
-                name_columns=(
-                    "name",
-                    final_config.column_mapping.get("mutation", "mutation")
-                ),
-                label_columns=final_config.primary_label_column,
-                remove_origin_columns=True
             )
             .delayed_then(
                 subtract_labels_by_wt,
